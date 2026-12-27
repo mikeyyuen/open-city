@@ -59,9 +59,32 @@ function drawStyled(t, l, q, st) {
     shop = t === COM;
   return g => [0, victorian, deco, modernist, hightech, leafy][st](g, l, a, v, shop);
 }
+/* a course round the two street walls only: a whole box would lay its top over the storeys above */
+function band(g, u0, v0, u1, v1, z0, z1, col) {
+  poly(
+    g,
+    [
+      [u0, v1, z0],
+      [u1, v1, z0],
+      [u1, v1, z1],
+      [u0, v1, z1]
+    ],
+    T(g, col, 0.9)
+  );
+  poly(
+    g,
+    [
+      [u1, v1, z0],
+      [u1, v0, z0],
+      [u1, v0, z1],
+      [u1, v1, z1]
+    ],
+    T(g, col, 0.68)
+  );
+}
 const shopfront = (g, i, v, h = 8) => {
   wins(g, i, i, 1 - i, 1 - i, 0, h, h, 3, '#62b6c9', { w: 0.84, h: 0.74, lit: 0.95 });
-  box(g, i - 0.02, i - 0.02, 1 - i + 0.03, 1 - i + 0.03, h, h + 1.5, DOOR[v]);
+  band(g, i - 0.02, i - 0.02, 1 - i + 0.03, 1 - i + 0.03, h, h + 1.5, DOOR[v]);
 };
 function victorian(g, l, a, v, shop) {
   const b = RED[v],
@@ -101,7 +124,7 @@ function victorian(g, l, a, v, shop) {
     box(g, i, i, 1 - i, 1 - i, 0, h, b);
     face(g, i, 1 - i, shop ? 10 : 2, h, 8.5, 5, '#33505f', w);
     if (shop) shopfront(g, i, v);
-    for (let z = 17; z < h; z += 17) box(g, i - 0.01, i - 0.01, 1 - i + 0.012, 1 - i + 0.012, z, z + 1.2, trim);
+    for (let z = 17; z < h; z += 17) band(g, i - 0.01, i - 0.01, 1 - i + 0.012, 1 - i + 0.012, z, z + 1.2, trim);
     if (a === 0) {
       mansard(g, i, 1 - i, h, 11, slate);
       for (let k = 0; k < 3; k++) box(g, 0.2 + k * 0.23, 0.84, 0.3 + k * 0.23, 0.9, h + 1, h + 7, trim);
@@ -126,7 +149,7 @@ function deco(g, l, a, v, shop) {
     box(g, i, i, 1 - i, 1 - i, 0, h, c);
     if (a === 0) cyl(g, 1 - i - 0.16, 1 - i - 0.16, 0.2, 0, h + 3, c, { fh: 7, glass: gl });
     face(g, i, 1 - i, 1, h, 7.5, 3, gl, { w: 0.75, h: 0.5 });
-    for (const z of [h - 3, h - 6]) box(g, i - 0.005, i - 0.005, 1 - i + 0.01, 1 - i + 0.01, z, z + 0.9, ac);
+    for (const z of [h - 3, h - 6]) band(g, i - 0.005, i - 0.005, 1 - i + 0.01, 1 - i + 0.01, z, z + 0.9, ac);
     if (shop) {
       shopfront(g, i, v);
       box(g, 0.42, 0.84, 0.56, 0.94, 8, h + 13, ac);
@@ -214,6 +237,8 @@ function modernist(g, l, a, v, shop) {
     return;
   }
   const h = [0, 0, 0, 40, 84, 136, 210][l] + v * 6;
+  /* shops stand on a podium, which goes down first so that the block is drawn on top of it */
+  if (shop) box(g, 0.02, 0.02, 0.98, 0.98, 0, 5, '#cfd6d4');
   if (a === 0) {
     /* a slab on legs */
     shade(g, 0.06, 0.22, 0.94, 0.78, h);
@@ -249,7 +274,6 @@ function modernist(g, l, a, v, shop) {
     }
     box(g, 0.36, 0.36, 0.64, 0.64, h, h + 7, mix(c, '#59656b', 0.4));
   }
-  if (shop) box(g, 0.02, 0.02, 0.98, 0.98, 0, 5, '#cfd6d4');
   if (l > 4) beacon(g, h + 10);
 }
 function hightech(g, l, a, v, shop) {

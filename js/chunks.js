@@ -247,8 +247,8 @@ function paint(i, ctx, E = 0.02) {
         const r = [[p, p, q, q]];
         if (n[0]) r.push([q - 0.01, p, 1.01, q]);
         if (n[1]) r.push([p, q - 0.01, q, 1.01]);
-        if (n[2]) r.push([-0.01, p, p + 0.01, q]);
-        if (n[3]) r.push([p, -0.01, q, p + 0.01]);
+        if (n[2]) r.push([-0.03, p, p + 0.01, q]);
+        if (n[3]) r.push([p, -0.03, q, p + 0.01]);
         return r;
       };
     const rect = (r, c, z = 0) =>
@@ -339,6 +339,7 @@ function paint(i, ctx, E = 0.02) {
       if (n[0]) for (let k = 0; k < 4; k++) rect([0.84, 0.26 + k * 0.13, 0.96, 0.32 + k * 0.13], c);
       if (n[1]) for (let k = 0; k < 4; k++) rect([0.26 + k * 0.13, 0.84, 0.32 + k * 0.13, 0.96], c);
     }
+    parked(ctx, x, y);
   }
   if (rail[i]) {
     const n = DIR.map(([a, b]) => railAt(x + a, y + b) || !inn(x + a, y + b)),
@@ -485,4 +486,11 @@ function magPiece(g, m, st) {
     arm(ml, 0.07, 15, 18, '#e9eef0');
   }
 }
-const magSprite = (i, n, f) => sprite('g' + magD[i] + '_' + stn[i], 30, n, g => magPiece({ ...g, w: 0 }, magD[i], stn[i]), f);
+function magSprite(i, n, f) {
+  const key = (((magD[i] << 3) | stn[i]) << 1) | (n ? 1 : 0),
+    hit = fastG[key];
+  if (fresh(hit)) return hit;
+  const q = sprite('g' + magD[i] + '_' + stn[i], 30, n, g => magPiece({ ...g, w: 0 }, magD[i], stn[i]), f);
+  if (q && inSeason(q)) fastG[key] = q;
+  return q;
+}

@@ -108,19 +108,22 @@ function ferries(mk) {
     if (a === b || d < 9 || d > 75 || S.ferry.some(f => (f[0] === a && f[f.length - 1] === b) || (f[0] === b && f[f.length - 1] === a))) continue;
     const p = crossing(a, b);
     if (!p || p.length < 8 || p.length > 130) continue;
-    mk(
-      1200,
-      () => {
-        for (const i of [a, b])
-          if (!S.type[i]) {
-            put(i, MARK, 1);
-            S.vr[i] = 67;
-          }
-        return a + 1;
-      },
-      ''
-    );
-    if (S.type[a] !== MARK) return;
+    /* no money, no ferry: an old pier at one end is not enough */
+    if (
+      !mk(
+        1200,
+        () => {
+          for (const i of [a, b])
+            if (!S.type[i]) {
+              put(i, MARK, 1);
+              S.vr[i] = 67;
+            }
+          return a + 1;
+        },
+        ''
+      )
+    )
+      return;
     S.ferry.push(p);
     reach();
     return say(`A ferry starts between ${c.n} and ${e.n}.`, a % N, (a / N) | 0);

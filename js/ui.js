@@ -109,6 +109,8 @@ const pt = new Map();
 let moved = 0,
   pinch = 0;
 cv.onpointerdown = e => {
+  /* the main button only, and two fingers at most: a third would make the pinch jump */
+  if (e.button || pt.size >= 2) return;
   cv.setPointerCapture(e.pointerId);
   pt.set(e.pointerId, [e.clientX, e.clientY]);
   if (pt.size === 1) moved = 0;
@@ -118,6 +120,8 @@ cv.onpointerdown = e => {
 cv.onpointermove = e => {
   const p = pt.get(e.pointerId);
   if (!p) return;
+  /* a mouse button let go somewhere we never heard about */
+  if (e.pointerType === 'mouse' && !e.buttons) return void pt.delete(e.pointerId);
   const dx = e.clientX - p[0],
     dy = e.clientY - p[1];
   if (pt.size === 1) {
@@ -149,6 +153,7 @@ function hold() {
   cam.y = clamp(cam.y, m + 20, N * 24 - m - 20);
 }
 cv.onpointerup = e => {
+  if (!pt.has(e.pointerId)) return;
   if (pt.size === 1 && moved <= 7) act(e.clientX, e.clientY);
   pt.delete(e.pointerId);
   pinch = 0;
@@ -166,7 +171,9 @@ cv.addEventListener(
   { passive: false }
 );
 addEventListener('keydown', e => {
-  if (e.target.closest('button,dialog')) return;
+  /* the browser's own shortcuts are left alone, and so is Space on a button that has the focus */
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('dialog,input,select,textarea')) return;
+  if ((e.key === ' ' || e.key === 'Enter') && e.target.closest('button,a')) return;
   const k = e.key,
     m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
   if (m) {

@@ -94,13 +94,22 @@ const crossOK = (x, y, d) => {
   return railAt(x + b, y + a) && railAt(x - b, y - a) && !railAt(x + a, y + b) && !railAt(x - a, y - b) && !water[id(x, y)];
 };
 const bcost = j => (S.type[j] && S.type[j] < 4 ? 3 + S.lvl[j] * 2 : 2);
-const route = (tx, ty) =>
+/* a new road from a place to the nearest street; never through a landmark, a nature reserve or the tiles in no */
+const route = (tx, ty, no) =>
   path(
     id(tx, ty),
     i => S.road[i] && !water[i] && !rail[i],
     (x, y, d) => {
       const j = id(x, y);
-      return !buildable(x, y) || hill[j] || S.type[j] === MARK ? -1 : rail[j] ? (crossOK(x, y, d) ? 3 : -1) : water[j] ? 5 : bcost(j);
+      return (no && no.has(j)) || belt[j] === 2 || !buildable(x, y) || hill[j] || S.type[j] === MARK
+        ? -1
+        : rail[j]
+          ? crossOK(x, y, d)
+            ? 3
+            : -1
+          : water[j]
+            ? 5
+            : bcost(j);
     },
     i => rail[i] || water[i],
     2
@@ -239,9 +248,12 @@ function growRoad() {
       for (let m = 0; m < 8; m++) {
         if (!inn(bx, by) || railAt(bx, by)) break;
         if (!water[id(bx, by)]) {
-          ok = landAt(bx, by);
+          /* the far bank has to take a road as well: a bridge does not land on a landmark */
+          ok = landAt(bx, by) && (roadAt(bx, by) || okRoad(bx, by, d));
           break;
         }
+        /* a fish farm, a turbine or a pier in the way */
+        if (S.type[id(bx, by)]) break;
         span.push([bx, by]);
         for (let s = -6; s <= 6; s++) {
           const ax = bx - dy * s,
@@ -286,7 +298,19 @@ function highway(side) {
     i => far(i) === 0 && !water[i],
     (x, y, d) => {
       const j = id(x, y);
-      return hill[j] > 1 || S.type[j] === MARK ? -1 : rail[j] ? (crossOK(x, y, d) ? 3 : -1) : S.road[j] ? 1 : water[j] ? 9 : hill[j] ? 7 : bcost(j);
+      return hill[j] > 1 || S.type[j] === MARK || belt[j] === 2
+        ? -1
+        : rail[j]
+          ? crossOK(x, y, d)
+            ? 3
+            : -1
+          : S.road[j]
+            ? 1
+            : water[j]
+              ? 9
+              : hill[j]
+                ? 7
+                : bcost(j);
     },
     i => rail[i] || water[i],
     8

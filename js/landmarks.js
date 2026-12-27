@@ -1140,26 +1140,39 @@ function bspr(i, n, f) {
     l = S.lvl[i],
     v = t === MARK ? S.vr[i] : S.vr[i] % (t === PARK ? 12 : t === FARM ? 40 : 18);
   if (t === MARK && v > 99) return null;
-  if (t < 3 && S.vr[i] > 17) {
-    const st = Math.min(5, (S.vr[i] / 18) | 0),
-      q = (v % 3) + 3 * (((v / 3) | 0) % 4);
-    return sprite('s' + st + t + l + '_' + q, HT(t, l, v) + 14, n, drawStyled(t, l, q, st), f);
-  }
   const part = t === MARK && wip.size && wip.get(i);
   if (part !== undefined && part !== false && part !== 0) {
     const p = ((part * 8) | 0) / 8;
     return sprite('w' + v + '_' + p, KIND[v].h + 12, n, g => site(g, v, p), f, KIND[v].size > 1 ? 48 * KIND[v].size + 48 : 72);
   }
-  return sprite(
-    'b' + t + l + '_' + v,
-    HT(t, l, v),
-    n,
-    drawB(t, l, v),
-    f,
-    t !== MARK ? 72 : KIND[v] && KIND[v].size > 1 ? 48 * KIND[v].size + 48 : BIGK.has(v) ? 144 : 72
-  );
+  const key = l < 8 ? (((t << 3) | l) << 9) | (S.vr[i] << 1) | (n ? 1 : 0) : -1,
+    hit = key < 0 ? null : fastB[key];
+  if (fresh(hit)) return hit;
+  let q;
+  if (t < 3 && S.vr[i] > 17) {
+    const st = Math.min(5, (S.vr[i] / 18) | 0),
+      k = (v % 3) + 3 * (((v / 3) | 0) % 4);
+    q = sprite('s' + st + t + l + '_' + k, HT(t, l, v) + (st === 4 ? 44 : 14), n, drawStyled(t, l, k, st), f);
+  } else
+    q = sprite(
+      'b' + t + l + '_' + v,
+      HT(t, l, v),
+      n,
+      drawB(t, l, v),
+      f,
+      t !== MARK ? 72 : KIND[v] && KIND[v].size > 1 ? 48 * KIND[v].size + 48 : BIGK.has(v) ? 144 : 72
+    );
+  if (key >= 0 && q && inSeason(q)) fastB[key] = q;
+  return q;
 }
 function tspr(k, n, f) {
+  const hit = fastT[k * 2 + (n ? 1 : 0)];
+  if (fresh(hit)) return hit;
+  const q = tspr2(k, n, f);
+  if (q && inSeason(q)) fastT[k * 2 + (n ? 1 : 0)] = q;
+  return q;
+}
+function tspr2(k, n, f) {
   return sprite(
     't' + k,
     26,
@@ -1183,7 +1196,11 @@ function tspr(k, n, f) {
   );
 }
 const forestK = i => forest[i] - 1;
-function drawHill(c, i, n) {
+/* A hill tile is two flat triangles and perhaps a tree. Its shape never changes and its colours only change
+   with the season, so both are worked out once and kept. */
+const hillLook = [new Map(), new Map()];
+let hillFor = -1;
+function hillShape(i, n) {
   const x = i % N,
     y = (i / N) | 0,
     M = N + 1,
@@ -1191,13 +1208,17 @@ function drawHill(c, i, n) {
     b = hv[y * M + x + 1],
     d = hv[(y + 1) * M + x + 1],
     e = hv[(y + 1) * M + x],
-    g = { c, ox: (x - y) * HW, oy: (x + y) * HH, n },
+    g = { n },
+    ox = (x - y) * HW,
+    oy = (x + y) * HH,
     low = dry ? '#d2a066' : ['#8fbf62', '#7fb055', '#b09a52', '#e8f0f0'][season],
-    sn = dry ? 1e3 : snowy() ? 16 : 46;
+    sn = dry ? 1e3 : snowy() ? 16 : 46,
+    q = { p: [], c: [], tree: -1, tx: ox, ty: 0 };
   const tri = (p, gx, gy) => {
     const z = (p[0][2] + p[1][2] + p[2][2]) / 3 + (hash(x, y, (p[0][2] * 3) | 0) - 0.5) * 8,
       col = z > sn ? '#f4f9fd' : z > 20 ? '#8f9088' : z > 12 ? mix(low, '#8f9088', 0.5) : low;
-    poly(g, p, T(g, col, clamp(0.95 + gx * 0.0075 - gy * 0.0015, 0.6, 1.14)));
+    for (const [u, v, h] of p) q.p.push(ox + (u - v) * HW, oy + (u + v) * HH - h);
+    q.c.push(T(g, col, clamp(0.95 + gx * 0.0075 - gy * 0.0015, 0.6, 1.14)));
   };
   const A1 = [-0.01, -0.01, a],
     B = [1.01, -0.01, b],
@@ -1212,7 +1233,33 @@ function drawHill(c, i, n) {
   }
   const z = (a + b + d + e) / 4;
   if (z < 20 && hash(x, y, 45) < 0.34) {
-    const t = tspr(3 + ((hash(x, y, 46) * 3) | 0), n, 1);
-    if (t) c.drawImage(t.c, g.ox - t.ox, g.oy - z - t.oy, t.w, t.h);
+    q.tree = 3 + ((hash(x, y, 46) * 3) | 0);
+    q.ty = oy - z;
+  }
+  return q;
+}
+function drawHill(c, i, n) {
+  const key = season + (dry ? 4 : 0),
+    L = hillLook[n ? 1 : 0];
+  if (hillFor !== key) {
+    hillLook[0].clear();
+    hillLook[1].clear();
+    hillFor = key;
+  }
+  let q = L.get(i);
+  if (!q) L.set(i, (q = hillShape(i, n)));
+  const p = q.p;
+  for (let k = 0; k < 2; k++) {
+    const j = k * 6;
+    c.fillStyle = q.c[k];
+    c.beginPath();
+    c.moveTo(p[j], p[j + 1]);
+    c.lineTo(p[j + 2], p[j + 3]);
+    c.lineTo(p[j + 4], p[j + 5]);
+    c.fill();
+  }
+  if (q.tree >= 0) {
+    const t = tspr(q.tree, n, 1);
+    if (t) c.drawImage(t.c, q.tx - t.ox, q.ty - t.oy, t.w, t.h);
   }
 }

@@ -167,9 +167,10 @@ function start(d, sd, land) {
       sky = d.sky | 0;
       fields();
       census();
-      /* traffic is not saved: let every district take its turn */
-      for (let k = 0; k <= S.cen.length; k++) commute();
-      cellsUpdate();
+      /* traffic is not saved, and one round from nothing comes out a third short: every district takes
+         five turns, and the districts' figures a few more, so that a loaded city is as busy as it was */
+      for (let k = 0; k <= S.cen.length * 5; k++) commute();
+      for (let k = 0; k < 6; k++) cellsUpdate();
       newsQ = S.log.length ? S.log[S.log.length - 1][1] : '';
       ok = true;
     } catch (e) {
@@ -188,8 +189,7 @@ function start(d, sd, land) {
     clock = 0.3;
   }
   bornT.fill(-1e9);
-  sprites.clear();
-  spritePx = 0;
+  forgetSprites();
   flocks = [];
   boatsF = [];
   waves = null;
