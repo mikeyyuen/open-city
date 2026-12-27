@@ -166,7 +166,7 @@ function plotCharts(root) {
     const { data, show, top, h } = charts[sv.dataset.ch],
       w = sv.clientWidth,
       lo = Math.min(0, ...data),
-      hi = top ?? (Math.max(...data) || 1),
+      hi = top ?? (Math.max(0, ...data) || 1),
       n = data.length - 1;
     const X1 = k => (k / n) * (w - 8) + 4,
       Y1 = v => h - 5 - ((v - lo) / (hi - lo || 1)) * (h - 12),

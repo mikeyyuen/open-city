@@ -81,7 +81,8 @@ const noise = (x, y, k) => {
 };
 const fbm = (x, y, k) => noise(x, y, k) * 0.55 + noise(x * 2.1, y * 2.1, k + 1) * 0.3 + noise(x * 4.3, y * 4.3, k + 2) * 0.15;
 const buildable = (x, y) => x >= EDGE && y >= EDGE && x < N - EDGE && y < N - EDGE;
-const landAt = (x, y) => buildable(x, y) && !water[id(x, y)] && !hill[id(x, y)] && !rail[id(x, y)];
+/* dry, level ground that may be built on: never water, hills, the railway or a nature reserve */
+const landAt = (x, y) => buildable(x, y) && !water[id(x, y)] && !hill[id(x, y)] && !rail[id(x, y)] && belt[id(x, y)] !== 2;
 const roadAt = (x, y) => inn(x, y) && S.road[id(x, y)],
   railAt = (x, y) => inn(x, y) && rail[id(x, y)];
 const nearRoad = (x, y) => DIR.some(([a, b]) => roadAt(x + a, y + b) && !water[id(x + a, y + b)]);

@@ -86,5 +86,7 @@ function pass(party) {
     l = own.length ? pick(own) : P.appr > 0.55 && R() < 0.2 && open.length ? pick(open) : 0;
   if (!l) return;
   P.laws[l[0]] = year();
+  /* cycle lanes are painted on the ground */
+  if (l[0] === 'cycle') stale();
   say(`The council passes a new law: ${l[3].toLowerCase()}. ${l[4]}`);
 }

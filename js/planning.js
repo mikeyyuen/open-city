@@ -138,7 +138,7 @@ function planning() {
   for (let i = 0; i < A; i++) {
     const t = S.type[i];
     if (!t) {
-      if (nu[i] > 2 && !zone[i] && !S.road[i] && !water[i] && !hill[i] && !rail[i]) gap.push(i);
+      if (nu[i] > 2 && !zone[i] && !S.road[i] && landAt(i % N, (i / N) | 0)) gap.push(i);
     } else if (t === RES) {
       if (nu[i] > 1) {
         obj++;

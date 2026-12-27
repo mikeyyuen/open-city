@@ -208,9 +208,13 @@ function halts(mk) {
       }
     }
     if (b < 0) continue;
-    c.halt = 1;
-    if (sites[9].some(i => Math.hypot((i % N) - (b % N), ((i / N) | 0) - ((b / N) | 0)) < 9)) continue;
+    if (sites[9].some(i => Math.hypot((i % N) - (b % N), ((i / N) | 0) - ((b / N) | 0)) < 9)) {
+      c.halt = 1;
+      continue;
+    }
+    /* a district that cannot pay for its station this year asks again */
     if (!mk(1500, () => (put(b, MARK, 1), (S.vr[b] = 9), b + 1), '')) continue;
+    c.halt = 1;
     reach();
     say(`${c.n} gets a railway station of its own.`, b % N, (b / N) | 0);
     return;

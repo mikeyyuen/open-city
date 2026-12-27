@@ -90,6 +90,7 @@ function blank(sd, land, old) {
   nu = new Uint8Array(A);
   stn = new Uint8Array(A);
   roads = [];
+  stops = [];
   wip.clear();
   traffic.fill(0);
   flow.fill(0);

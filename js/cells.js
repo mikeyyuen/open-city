@@ -119,13 +119,22 @@ function cellsUpdate() {
   districts();
 }
 /* sums per district: every cell belongs to its nearest centre */
+let cellCen = new Uint16Array(CC),
+  cellCenOf = null,
+  cellCenN = -1;
 function districts() {
   for (const d of S.cen) d.p = d.h = d.j = d.f = d.v = d.k = 0;
+  /* districts are only ever added, so which one a cell belongs to is worked out again only when one is */
+  if (cellCenOf !== S.cen || cellCenN !== S.cen.length) {
+    cellCenOf = S.cen;
+    cellCenN = S.cen.length;
+    for (let k = 0; k < CC; k++) cellCen[k] = S.cen.indexOf(nearest((k % CN) * 8 + 4, ((k / CN) | 0) * 8 + 4)[0]);
+  }
   for (let k = 0; k < CC; k++) {
     const p = cell.pop[k],
       j = cell.jobs[k];
     if (!p && !j) continue;
-    const d = nearest((k % CN) * 8 + 4, ((k / CN) | 0) * 8 + 4)[0];
+    const d = S.cen[cellCen[k]];
     d.p += p;
     d.j += j;
     d.h += p * cell.happy[k];

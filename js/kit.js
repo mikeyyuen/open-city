@@ -41,6 +41,17 @@ function poly(g, ps, fill) {
 }
 const T = (g, h, f = 1) => tone(h, f, g.n);
 const snow = (g, h) => (g.w ? mix(h, '#f6fbff', 0.8) : h);
+/* Tall walls are a touch darker towards the street, which is what makes a tower look as if it stands on the ground. */
+function wall(g, col, f, u, v, z0, z1) {
+  const c = T(g, col, f);
+  if (z1 - z0 < 34 || g.flat) return c;
+  const y = g.oy + (u + v) * HH,
+    gr = g.c.createLinearGradient(0, y - z0, 0, y - z0 - Math.min(z1 - z0, 150));
+  gr.addColorStop(0, T(g, col, f * 0.8));
+  gr.addColorStop(0.35, T(g, col, f * 0.93));
+  gr.addColorStop(1, c);
+  return gr;
+}
 function box(g, u0, v0, u1, v1, z0, z1, col, top) {
   poly(
     g,
@@ -50,7 +61,7 @@ function box(g, u0, v0, u1, v1, z0, z1, col, top) {
       [u1, v1, z1],
       [u0, v1, z1]
     ],
-    T(g, col, 0.9)
+    wall(g, col, 0.9, (u0 + u1) / 2, v1, z0, z1)
   );
   poly(
     g,
@@ -60,7 +71,7 @@ function box(g, u0, v0, u1, v1, z0, z1, col, top) {
       [u1, v0, z1],
       [u1, v1, z1]
     ],
-    T(g, col, 0.68)
+    wall(g, col, 0.68, u1, (v0 + v1) / 2, z0, z1)
   );
   poly(
     g,
@@ -140,6 +151,16 @@ function gable(g, u0, v0, u1, v1, z, h, col, wall, along) {
   }
 }
 const LIT = ['#ffd98a', '#ffe9b8', '#ffc766', '#fff3d6'];
+/* Not every building has the same lamps: warm rooms, cool office strip lights, a television here and there,
+   old amber bulbs. Each picture is given one of these sets by sprite(), going by its name. */
+const LITS = [
+  LIT,
+  LIT,
+  ['#eaf4ff', '#d5e8ff', '#fff3d6', '#c4dcf5'],
+  ['#ffd98a', '#ffe9b8', '#9fc6ff', '#ffc766'],
+  ['#ffc766', '#ffb347', '#ffd98a', '#ffa64d'],
+  ['#fff3d6', '#ffe9b8', '#f7e3c0', '#ffd98a']
+];
 function wins(g, u0, v0, u1, v1, z0, z1, fh, cols, glass, o = {}) {
   const nf = Math.floor((z1 - z0) / fh),
     w = o.w || 0.56,
@@ -157,7 +178,7 @@ function wins(g, u0, v0, u1, v1, z0, z1, fh, cols, glass, o = {}) {
           t = z + fh * hh,
           on = g.r() < p,
           c = g.r();
-        const col = g.n && on ? LIT[(c * 4) | 0] : T(g, glass, (f ? 0.78 : 1) * (0.85 + c * 0.3));
+        const col = g.n && on ? (g.lit || LIT)[(c * 4) | 0] : T(g, glass, (f ? 0.78 : 1) * (0.85 + c * 0.3));
         poly(
           g,
           f
@@ -336,16 +357,19 @@ function trim(W2, H2) {
   }
   return { x0: Math.min(x0, x1), y0: Math.min(y0, y1), w: Math.max(1, x1 - x0 + 1), h: Math.max(1, y1 - y0 + 1), ext, occ };
 }
-/* builds on demand; when a frame has spent its budget, last season's sprite (or nothing) stands in */
+/* Builds on demand; when a frame has spent its budget, last season's sprite (or nothing) stands in.
+   Most pictures only change when it snows, so a picture is filed under the season only if drawing it asked
+   which season it was (g.s); the rest are shared by spring, summer and autumn and are not drawn again. */
 function sprite(key, H, n, draw, force, W2 = 72) {
   const k = key + (n ? 'n' : 'd'),
-    f = k + season,
-    old = sprites.get(f);
+    wh = snowy(),
+    any = k + (wh ? 'w' : 'a'),
+    old = sprites.get(any) || sprites.get(k + season);
   if (old) {
     old.seen = frameN;
     return old;
   }
-  if (!force && spent > 7) return sprites.get(k + ((season + 3) % 4)) || null;
+  if (!force && spent > 7) return sprites.get(k + ((season + 3) % 4)) || sprites.get(k + (wh ? 'a' : 'w')) || null;
   const t0 = performance.now(),
     oy = H + 10,
     H2 = H + (W2 > 150 ? 60 : 42);
@@ -354,9 +378,21 @@ function sprite(key, H, n, draw, force, W2 = 72) {
   scx.globalAlpha = 1;
   scx.clearRect(0, 0, W2 * SP, H2 * SP);
   scx.setTransform(SP, 0, 0, SP, 0, 0);
-  const g = { c: scx, ox: W2 / 2, oy, n, w: snowy(), s: season };
+  let seasonal = false;
+  const g = {
+    c: scx,
+    ox: W2 / 2,
+    oy,
+    n,
+    w: wh,
+    get s() {
+      seasonal = true;
+      return season;
+    }
+  };
   let q = 0;
   for (const h of key) q = (Math.imul(q ^ h.charCodeAt(0), 16777619) + 7) | 0;
+  g.lit = LITS[((Math.imul(q ^ (q >>> 13), 2654435761) >>> 8) % LITS.length) | 0];
   g.r = () => {
     q = (Math.imul(q ^ (q >>> 15), 2246822507) + 0x9e3779b9) | 0;
     return ((q ^ (q >>> 13)) >>> 0) / 4294967296;
@@ -376,11 +412,40 @@ function sprite(key, H, n, draw, force, W2 = 72) {
     b.ext[k] -= oy;
     b.occ[k] -= oy;
   }
-  const s = { c, H, ox: W2 / 2 - b.x0 / SP, oy: oy - b.y0 / SP, w: b.w / SP, h: b.h / SP, half: W2 / 2, ext: b.ext, occ: b.occ, seen: frameN };
+  const s = {
+    c,
+    H,
+    ox: W2 / 2 - b.x0 / SP,
+    oy: oy - b.y0 / SP,
+    w: b.w / SP,
+    h: b.h / SP,
+    half: W2 / 2,
+    ext: b.ext,
+    occ: b.occ,
+    seen: frameN,
+    sn: seasonal ? season : wh ? 5 : 4,
+    dead: 0
+  };
   spritePx += b.w * b.h;
-  sprites.set(f, s);
+  sprites.set(seasonal ? k + season : any, s);
   spent += performance.now() - t0;
   return s;
+}
+/* Tiles ask for the same few hundred sprites every frame. These tables go straight from a small number to the
+   sprite, skipping the string key; an entry is only trusted while it is this season's and has not been let go.
+   A sprite's sn is the season it was drawn for, or 4 for any season without snow and 5 for any with. */
+const fastB = new Array(1 << 15),
+  fastT = new Array(16),
+  fastG = new Array(1 << 12);
+const inSeason = q => q.sn === season || q.sn === (season === 3 && !dry ? 5 : 4);
+const fresh = q => q && inSeason(q) && !q.dead && ((q.seen = frameN), true);
+function forgetSprites() {
+  sprites.clear();
+  spritePx = 0;
+  fastB.fill(null);
+  fastT.fill(null);
+  fastG.fill(null);
+  hillFor = -1;
 }
 const ROOF = ['#d2533b', '#8f3f3a', '#4c5f78', '#e07b3c', '#6b4a4a', '#3f7a78'],
   WALL = ['#fbf3e2', '#f6d9a8', '#f2b8a0', '#cfe0e2', '#ffffff', '#e9c46a'],
@@ -429,7 +494,7 @@ function cyl(g, u, v, r, z0, z1, col, o = {}) {
           [...B1, z + h],
           [...A1, z + h]
         ],
-        g.n && on ? LIT[(c * 4) | 0] : T(g, o.glass, f * (0.95 + c * 0.3))
+        g.n && on ? (g.lit || LIT)[(c * 4) | 0] : T(g, o.glass, f * (0.95 + c * 0.3))
       );
     }
   }

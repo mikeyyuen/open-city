@@ -29,6 +29,8 @@ function blit(s, x, y, a) {
 }
 const lerp3 = (a, b, t) => a.map((q, i) => q + (b[i] - q) * t);
 
+/* the scales baked layers are kept at: close enough together that a layer is never drawn much smaller than it was made */
+const LADDER = [0.15, 0.21, 0.3, 0.42, 0.6, 0.85, 1.2, 1.6, 2, 2.6];
 /* What the camera sees this frame, in world pixels. */
 const view = { L: 0, R: 0, T: 0, B: 0, v0: 1, far: false, mist: '', vis: [], want: 1, t0: 0 };
 const see = (x, y, h) => x > view.L - 40 && x < view.R + 40 && y > view.T - 30 && y - h < view.B;
@@ -46,10 +48,12 @@ function render(ms) {
   v.R = cam.x + W / 2 / cam.z;
   v.T = cam.y - H / 2 / cam.z;
   v.B = cam.y + H / 2 / cam.z;
-  v.want = [0.15, 0.3, 0.6, 1.2, 2, 2.6].find(q => q >= v.v0 * 0.9) || 2.6;
+  v.want = LADDER.find(q => q >= v.v0 * 0.9) || 2.6;
   v.t0 = performance.now();
   spent = 0;
   X.setTransform(1, 0, 0, 1, 0, 0);
+  X.globalAlpha = 1;
+  X.globalCompositeOperation = 'source-over';
   X.fillStyle = `rgb(${v.mist})`;
   X.fillRect(0, 0, cv.width, cv.height);
   camera();
@@ -66,6 +70,7 @@ function render(ms) {
   drawSelection();
   X.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (cam.z < 0.55) skyRing();
+  drawSnow(ms);
   drawLabels();
   overlay(ms);
   first = false;
@@ -104,7 +109,8 @@ function drawGround(ms) {
     else if (c.todo.size) {
       let k = 0;
       for (const i of c.todo) {
-        paint(i, l.g);
+        /* a single tile is repainted without the overlap a whole layer uses, so it does not creep over its neighbours */
+        paint(i, l.g, 0.004);
         c.todo.delete(i);
         if (++k > 5) break;
       }
@@ -325,9 +331,13 @@ function drawNear(ms, movs) {
       if (!hill[i]) {
         it.D = night < 1 ? thing(i, 0) : null;
         it.n = night > 0 ? thing(i, 1) : null;
+        /* the picture for the other time of day stands in until this one has been drawn */
+        if (!it.n && night >= 1) it.D = thing(i, 0);
+        else if (!it.D && night <= 0) it.n = thing(i, 1);
         const q = it.n || it.D;
         if (q && !magD[i] && !stn[i]) {
-          if (hidden(q, sx, sy, s0, n)) continue;
+          /* sails, blades and the big wheel turn outside their pictures, so those are never taken as hidden */
+          if (!(t === MARK && (S.vr[i] === 1 || S.vr[i] === 3 || S.vr[i] === 8)) && hidden(q, sx, sy, s0, n)) continue;
           cover(q, sx, sy, s0, n);
         }
       }
@@ -441,6 +451,24 @@ function drawCloudShade(ms) {
   }
   X.globalAlpha = 1;
 }
+/* In winter it snows, in flurries that come and go. The flakes are a few fixed layers that drift with the wind
+   and slide past as the map is moved, the nearer ones faster. */
+function drawSnow(ms) {
+  if (calm || !snowy()) return;
+  const flurry = clamp(0.55 + 0.6 * Math.sin(ms / 19000) + 0.25 * Math.sin(ms / 4700), 0, 1),
+    n = Math.min(240, ((W * H) / 6500) * flurry) | 0;
+  if (!n) return;
+  X.fillStyle = night > 0.5 ? '#b9c6e6' : '#ffffff';
+  X.globalAlpha = 0.85;
+  for (let k = 0; k < n; k++) {
+    const d = 0.5 + (k % 5) * 0.22,
+      x = hash(k, 1, 7) * W + Math.sin(ms / 1400 + k) * 9 * d + ms * 0.011 * d - cam.x * cam.z * d * 0.5,
+      y = hash(k, 2, 7) * H + ms * 0.045 * d - cam.y * cam.z * d * 0.5,
+      s = 1 + d;
+    X.fillRect(((x % W) + W) % W, ((y % H) + H) % H, s, s);
+  }
+  X.globalAlpha = 1;
+}
 /* the region dissolves into mist at its edges */
 function drawEdge() {
   X.transform(HW, HH, -HW, HH, 0, 0);
@@ -519,26 +547,40 @@ function drawSelection() {
   X.stroke();
 }
 const labelW = new Map();
+/* widths measured before the lettering had loaded are wrong afterwards */
+document.fonts?.ready.then(() => labelW.clear());
+/* Where the controls sit, as [middle x, middle y, half width, half height], so that no name is drawn under them. */
+let uiBoxes = [];
+function uiRects() {
+  uiBoxes = [$('sign'), $('news'), $('side'), $('speeds'), $('info').firstElementChild]
+    .map(e => e && e.getBoundingClientRect())
+    .filter(r => r && r.width && r.height)
+    .map(r => [(r.left + r.right) / 2, (r.top + r.bottom) / 2, r.width / 2 + 4, r.height / 2 + 12]);
+}
+const labelled = [];
 function drawLabels() {
   X.textAlign = 'center';
   X.font = '800 14px Overpass,"Trebuchet MS",sans-serif';
-  const used = [];
-  for (const c of [...S.cen, ...S.zones]) {
-    const [a, b] = scr(c.x + 0.5, c.y + 0.5),
-      x = (a - cam.x) * cam.z + W / 2,
-      y = (b - cam.y) * cam.z + H / 2 - (16 + S.pop ** 0.4 * 0.35) * cam.z;
-    if (x < -90 || x > W + 90 || y < 0 || y > H) continue;
-    let w = labelW.get(c.n);
-    if (!w) labelW.set(c.n, (w = X.measureText(c.n).width / 2 + 6));
-    if (used.some(u => Math.abs(u[0] - x) < u[2] + w && Math.abs(u[1] - y) < 20)) continue;
-    used.push([x, y, w]);
-    X.fillStyle = c.r ? '#5b3f7ae6' : '#14201bd9';
-    X.beginPath();
-    X.roundRect(x - w, y - 14, w * 2, 20, 5);
-    X.fill();
-    X.fillStyle = '#fff';
-    X.fillText(c.n, x, y + 1);
-  }
+  const used = labelled;
+  used.length = 0;
+  for (const u of uiBoxes) used.push(u);
+  for (let pass = 0; pass < 2; pass++)
+    for (const c of pass ? S.zones : S.cen) {
+      const [a, b] = scr(c.x + 0.5, c.y + 0.5),
+        x = (a - cam.x) * cam.z + W / 2,
+        y = (b - cam.y) * cam.z + H / 2 - (16 + S.pop ** 0.4 * 0.35) * cam.z;
+      if (x < -90 || x > W + 90 || y < 0 || y > H) continue;
+      let w = labelW.get(c.n);
+      if (!w) labelW.set(c.n, (w = X.measureText(c.n).width / 2 + 6));
+      if (used.some(u => Math.abs(u[0] - x) < u[2] + w && Math.abs(u[1] - y) < (u[3] || 20))) continue;
+      used.push([x, y, w]);
+      X.fillStyle = c.r ? '#5b3f7ae6' : '#14201bd9';
+      X.beginPath();
+      X.roundRect(x - w, y - 14, w * 2, 20, 5);
+      X.fill();
+      X.fillStyle = '#fff';
+      X.fillText(c.n, x, y + 1);
+    }
 }
 /* let go of layers and sprites nobody has looked at for a while */
 function tidy(ms) {
@@ -556,6 +598,7 @@ function tidy(ms) {
       if (spritePx < 18e6 || frameN - q.seen < 90) break;
       spritePx -= q.c.width * q.c.height;
       q.c.width = 0;
+      q.dead = 1;
       sprites.delete(k);
     }
   }
@@ -585,7 +628,17 @@ function pace(gap) {
     size();
   }
 }
+/* One bad frame must not stop the city: the next frame is asked for first, and a failure is reported, not fatal. */
+let oopsN = 0;
 function frame(ms) {
+  requestAnimationFrame(frame);
+  try {
+    frame2(ms);
+  } catch (e) {
+    if (oopsN++ < 5) console.error('A frame failed.', e);
+  }
+}
+function frame2(ms) {
   const gap = (ms - last) / 1000 || 0,
     dt = Math.min(0.05, gap);
   last = now = ms;
@@ -631,10 +684,10 @@ function frame(ms) {
     $('era').textContent = ERA[S.era];
     place();
     if (sel >= 0) inspect(sel);
+    uiRects();
   }
   if (ms - saveT > 20000) {
     saveT = ms;
     save();
   }
-  requestAnimationFrame(frame);
 }

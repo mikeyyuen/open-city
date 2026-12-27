@@ -110,7 +110,8 @@ function build() {
     if (L < 3 && avg >= L - 0.6 && S.pop > 400 * L * L && R() < 0.14 && (!S.plan || zone[i])) put(i, IND, L + 1);
     return;
   }
-  const need = [0, 0.3, 0.6, 0.9, 1.13, 1.27][L] + (hash(x, y, 12) < 0.3 ? 0.4 : hash(x, y, 13) * 0.12),
+  /* with the public housing law, small homes are rebuilt as flats a little sooner */
+  const need = [0, 0.3, 0.6, 0.9, 1.13, 1.27][L] + (hash(x, y, 12) < 0.3 ? 0.4 : hash(x, y, 13) * 0.12) - (t === RES && L < 3 && law('housing') ? 0.05 : 0),
     gate = [0, 60, 450, 4000, 20000, 100000][L];
   if (L > 2 && keepOut(i)) return;
   /* most buildings are pulled down and replaced in the end; about a third are looked after */
