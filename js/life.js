@@ -105,8 +105,11 @@ function drawBirds(ms) {
   if (cam.z < 0.55 || !flocks.length || night > 0.8) return;
   X.strokeStyle = '#2b3a44';
   X.lineWidth = 0.9;
-  X.beginPath();
-  for (const f of flocks)
+  for (const f of flocks) {
+    /* flocks cross the view wherever it is, so at the edge of the map they are lost in the mist like the rest */
+    X.globalAlpha = aloftAt(f.x, f.y);
+    if (X.globalAlpha <= 0) continue;
+    X.beginPath();
     for (let k = 0; k < f.n; k++) {
       const r = (k + 1) >> 1,
         x = f.x - f.d * r * 9,
@@ -116,7 +119,9 @@ function drawBirds(ms) {
       X.lineTo(x, y);
       X.lineTo(x + 3, y - w);
     }
-  X.stroke();
+    X.stroke();
+  }
+  X.globalAlpha = 1;
 }
 function deer(ms) {
   if (cam.z < 0.8) return;

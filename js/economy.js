@@ -53,6 +53,7 @@ function fields(y0 = 0, y1 = N) {
     for (let x = 0; x < N; x++) {
       const i = y * N + x;
       near += (x + 2 < N ? cols[x + 2] : 0) - (x > 2 ? cols[x - 3] : 0);
+      const was = val[i];
       if (hill[i] || (water[i] && !S.road[i])) val[i] = 0;
       else if (zone[i]) val[i] = 0.25;
       else {
@@ -60,6 +61,8 @@ function fields(y0 = 0, y1 = N) {
         if (v > 0.02) v += near;
         val[i] = v > 0.02 ? clamp(v + (nz[i] - 0.5) * 0.35, 0, 1.6) : 0;
       }
+      /* sunshades come out on a beach once the land beside it is worth something, and they are painted on the ground */
+      if (sand[i] && was > 0.12 !== val[i] > 0.12) dirty(x, y, 0);
     }
   }
 }

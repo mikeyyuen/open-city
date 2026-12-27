@@ -207,6 +207,7 @@ function tick() {
   if (S.t % 6 === 0) {
     census();
     progress();
+    relane();
     for (const m of MARKS)
       if (S.pop >= m[0] && !S.done.includes(m[0])) {
         S.done.push(m[0]);

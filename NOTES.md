@@ -17,6 +17,7 @@ For whoever picks this up next. Work happens on `next`; `main` is the live site.
 - **Street traffic** (`traffic.js`): about thirty kinds of vehicle by era (carts and omnibuses, vintage cars, saloons, vans, lorries, buses, emergency services, pods), each in many colours, drawn once per look and heading and then blitted. Lanes run from the middle of one tile to the middle of the next; drivers pick their next turn ahead, keep their distance, give way to whoever reaches a street first, avoid dead ends and think again when held up. Parked cars are painted on the ground beside homes and shops (`parked()`).
 - **More speed**: number-keyed tables in front of the sprite cache (`fastB`, `fastT`, `fastG`), hill facets and pedestrians cached, sprites shared between seasons unless their drawing reads `g.s`, `landmark()` searches only the settled part of the map, `districts()` remembers which centre each cell belongs to.
 - **Looks**: tall walls shade towards the street (`wall()`), night windows come in several lamp colours (`LITS`), string courses are wall-only (`band()`), it snows in winter (`drawSnow()`).
+- **Glitch tests** (`tests/`): `npm test` grows a few cities in a headless browser and probes them for things that look wrong. See below.
 - Two more eras, Orbital and Interstellar.
 - **Maps**: strait, delta, crater and desert river join the first five. `dry` marks the desert, which keeps its sand and has no snow.
 - **Outside world** (`world.js`): the six cities grow, sign pacts and put up tariffs. Ferries. Ticker gossip, which is never logged.
@@ -39,7 +40,30 @@ For whoever picks this up next. Work happens on `next`; `main` is the live site.
 - Sound, off by default.
 - Sharing a map by its number.
 
+## Tests
+
+`node tests/run.js` (or `npm test`) opens `index.html` from disk with Playwright, grows cities by calling `tick()`, and runs each probe in `tests/probes.js`. A probe stubs the drawing stages it does not want (they are plain global functions), draws frames itself with `render()`, and reads the canvas back. Chance is seeded (`--chance=`), so a finding can be found again. What they look for:
+
+- `roadSeams`: the ground is swapped for one loud colour and the roads laid on it; any of that colour on the join between two road tiles is a gap. Fresh, and again after single-tile repaints.
+- `groundSeams`: the ground drawn over two different backdrops; where the pictures differ over land or shallow water, the backdrop is showing through.
+- `repaints`: the ground after tiles have been patched one at a time, and after the city has grown for a few years, against a fresh drawing of the same view.
+- `skippedChunks`: nothing may stand in a chunk that is skipped as open sea.
+- `offTheMap`: the whole map in view while the city runs, by day and night, then each corner close up with balloons, blimps, helicopters, drones, jets, fireworks and birds stood in rows across and beyond it. Nothing may be drawn outside the map.
+- `wrongGround`: vehicles on roads and not inside one another, boats, ferries and ships on open water, lanes clear of bridges.
+- `pictures`, `farLayers`: every building has a picture, by day and night, that is not cut off by the box it is drawn in or by the layer it is baked into when seen from far off.
+- `missingInFrame`: no building goes missing in the first frame of night or of a new season.
+- `frames`: every zoom, day and night, summer and winter: nothing throws, the canvas is left as it was found, names do not overlap or sit under the controls.
+- `standing`: nothing built in the water, on a hill, on a road or in the mist.
+
+When a probe finds something, check it against a magnified screenshot before believing it. A new probe should be shown to fail first: break the thing it guards (make `aloft()` return 1, say) and see that it notices.
+
 ## Good to know
+
+- The ground of a chunk is painted in two passes, all the ground and then all the roads and rails (`ground()`), so no tile's ground covers the end of its neighbour's road. A tile's ground overlaps only on its far sides, where later tiles and chunks are drawn over it. Keep it that way: an overlap on the near side lies across the roads of the chunk before.
+- A changed tile is patched by `repaint()`: a box of whole pixels round it is wiped and every tile that shows in the box is painted again, in the same order as a fresh layer. If something painted on the ground depends on anything beyond the four tiles round it, or on a value that changes without `dirty()` being called (land value, the era), call `dirty()` or `stale()` when it changes, as `fields()` does for beach sunshades.
+- Anything that flies is drawn over the mist at the map's edge, so it must fade through that mist itself: multiply its alpha by `aloft(x, y, z)` (or `aloftAt()` for a point on the canvas). Rockets and the lift to orbit are the exceptions.
+- A sea lane that gets a bridge across it is re-routed by `relane()`. If there is no other way out, the port's ships come only as far as the bridge, lie at anchor and go back (`seaway`).
+- A car stuck at the head of a queue for ten seconds fades out. It must not push through: that is two cars drawn inside one another.
 
 - Bump the `?v=` number on every script and the stylesheet in `index.html` when publishing, so browsers do not mix old and new files.
 - `R()` is the seeded generator for the simulation. Use `rnd()` for anything that is only visual.

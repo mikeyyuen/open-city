@@ -24,6 +24,21 @@ Tap anything to inspect it; tap a home to hear from someone who lives there. The
 
 There is no build step and nothing to install. Open `index.html` in a browser, or serve the folder from any static host. The only outside resource is an optional web font.
 
+## Tests
+
+`tests/` looks for visual glitches. It opens the game in a headless browser, grows a handful of cities, and probes each one: ground or water showing through roads, things in the air drawn beyond the edge of the map, ships over land, vehicles inside one another, buildings with no picture, names under the controls, and so on. It needs Node and Playwright, which the game itself does not.
+
+```
+npm install
+npx playwright install chromium
+npm test                 # four cities, every probe, about three minutes
+npm run test:quick       # one city
+npm run test:full        # ten cities
+node tests/run.js --only=roadSeams,offTheMap --city=isles:777:70 --shots
+```
+
+It exits with 1 if anything is found, and says what and at which tiles. `tests/probes.js` says what each probe looks for.
+
 ## How the code is laid out
 
 `index.html` holds the page, `style.css` the looks, and `js/` the city. The scripts are ordinary ones, loaded in order and sharing one scope, rather than ES modules. That keeps the page working when it is opened straight from disk, and the order in `index.html` is the dependency order. Each file starts with a line saying what it is for.

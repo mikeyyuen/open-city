@@ -164,7 +164,7 @@ function effects(ms, see) {
   if (ufo) {
     const [x, y] = scr(ufo.x, ufo.y),
       hz = y - 70 + Math.sin(ms / 500) * 3;
-    X.globalAlpha = clamp(Math.min(ufo.t, 13 - ufo.t), 0, 1);
+    X.globalAlpha = clamp(Math.min(ufo.t, 13 - ufo.t), 0, 1) * aloft(ufo.x, ufo.y, 80);
     const g = X.createLinearGradient(0, hz, 0, y);
     g.addColorStop(0, 'rgba(170,255,200,.55)');
     g.addColorStop(1, 'rgba(170,255,200,0)');
@@ -198,7 +198,9 @@ function effects(ms, see) {
   jets.forEach((J, k) => {
     if (J && J.a && J.a.z >= 1 && S.airs[k]) {
       const [a, b] = jp(S.airs[k], J.a);
-      jet(a, b, J.a.z, S.airs[k].ax, 0.75);
+      X.globalAlpha = aloft(a, b, J.a.z + 20);
+      if (X.globalAlpha > 0) jet(a, b, J.a.z, S.airs[k].ax, 0.75);
+      X.globalAlpha = 1;
     }
   });
   if (cam.z > 0.45 && S.wires.length) {
@@ -230,7 +232,9 @@ function effects(ms, see) {
   }
   for (const f of flyers) {
     const [x, y] = scr(f.x, f.y);
-    if (!see(x, y, 260) || f.fx == null) continue;
+    const fade = aloft(f.x, f.y, f.z + 12);
+    if (!fade || !see(x, y, 260) || f.fx == null) continue;
+    X.globalAlpha = fade;
     const z = y - f.z,
       ux = (f.fx - f.fy) * HW,
       uy = (f.fx + f.fy) * HH,
@@ -285,6 +289,7 @@ function effects(ms, see) {
       X.fill();
     }
   }
+  X.globalAlpha = 1;
 }
 function overlay(ms) {
   if (S.era >= 5 && night > 0.5) {

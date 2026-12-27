@@ -68,13 +68,16 @@ function movers(dt) {
     }
   } else train = null;
   if (!calm && balloons.length < 4 && rnd() < dt * 0.1)
-    balloons.push({ x: -60 + rnd() * N * 0.5, y: rnd() * N, z: 170 + rnd() * 90, c: (rnd() * 6) | 0, v: 0.7 + rnd() * 0.5 });
-  for (const b of balloons) b.x += dt * b.v;
-  balloons = balloons.filter(b => b.x < N + 20);
-  if (!calm && !plane && S.pop > 8000 && rnd() < dt * 0.04) plane = { x: -20, y: 10 + rnd() * (N - 20) };
+    balloons.push({ x: -40 + rnd() * N * 0.4, y: rnd() * N, z: 170 + rnd() * 90, c: (rnd() * 6) | 0, v: 0.7 + rnd() * 0.5 });
+  for (const b of balloons) {
+    b.x += dt * b.v;
+    b.t = (b.t || 0) + dt;
+  }
+  balloons = balloons.filter(b => b.x < N + 2);
+  if (!calm && !plane && S.pop > 8000 && rnd() < dt * 0.04) plane = { x: -8, y: 22 + rnd() * (N - 32) };
   if (plane) {
     plane.x += dt * 7;
-    if (plane.x > N + 30) plane = null;
+    if (plane.x > N + 4) plane = null;
   }
   if (!calm)
     S.airs.forEach((P, k) => {
@@ -103,10 +106,11 @@ function movers(dt) {
   if (!calm)
     S.ports.forEach((P, k) => {
       const tr = S.e.ex + S.e.im;
-      if (ships.filter(s => s.p === k).length < 1 + (tr > 50000) + (tr > 180000) && rnd() < dt * 0.12)
+      const L = seaway.has(k) ? seaway.get(k) : P.r;
+      if (L && ships.filter(s => s.p === k).length < 1 + (tr > 50000) + (tr > 180000) && rnd() < dt * 0.12)
         ships.push({
           p: k,
-          s: P.r.length - 1,
+          s: L.length - 1,
           st: 0,
           t: 0,
           kind: rnd() < 0.66 ? 0 : S.cnt[14] && rnd() < 0.6 ? 1 : S.era >= 4 ? 2 : 0,
@@ -115,13 +119,13 @@ function movers(dt) {
         });
     });
   for (const s of ships) {
-    const P = S.ports[s.p];
-    if (!P) {
+    const P = S.ports[s.p],
+      L = P && (seaway.has(s.p) ? seaway.get(s.p) : P.r);
+    if (!L) {
       s.dead = 1;
       continue;
     }
-    const L = P.r,
-      busy = ships.some(o => o !== s && o.p === s.p && (o.st === 1 || (o.st === 0 && o.s < s.s && o.s < 16)));
+    const busy = ships.some(o => o !== s && o.p === s.p && (o.st === 1 || (o.st === 0 && o.s < s.s && o.s < 16)));
     if (s.st === 0) {
       if (!(busy && s.s < 18)) s.s -= dt * 3.4;
       if (s.s <= 0) {
@@ -224,11 +228,27 @@ function rp(L, s) {
     b = L[j + 1];
   return [(a % N) + 0.5 + ((b % N) - (a % N)) * f, ((a / N) | 0) + 0.5 + (((b / N) | 0) - ((a / N) | 0)) * f];
 }
+/* A point s tiles along a lane, with the corners rounded off: but a lane that turns round a headland would then
+   cut across it, so the rounding stops short of anything that is not open water. */
 function rps(L, s) {
   const a = rp(L, s - 2.5),
     b = rp(L, s),
-    c = rp(L, s + 2.5);
-  return [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3];
+    c = rp(L, s + 2.5),
+    x = (a[0] + b[0] + c[0]) / 3,
+    y = (a[1] + b[1] + c[1]) / 3,
+    open = (u, v) => {
+      const j = id(u | 0, v | 0);
+      return water[j] && !S.road[j] && !S.type[j];
+    };
+  if (open(x, y)) return [x, y];
+  let lo = 0,
+    hi = 1;
+  for (let k = 0; k < 5; k++) {
+    const t = (lo + hi) / 2;
+    if (open(b[0] + (x - b[0]) * t, b[1] + (y - b[1]) * t)) lo = t;
+    else hi = t;
+  }
+  return [b[0] + (x - b[0]) * lo, b[1] + (y - b[1]) * lo];
 }
 function docked(s, P) {
   const o = S.out.filter(p => p.sea),

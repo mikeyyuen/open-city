@@ -170,6 +170,32 @@ function seaRoute(i0, no) {
   }
   return null;
 }
+/* A bridge or anything else built across a sea lane closes it: ships would be seen sailing through the deck. The
+   port finds another way out to sea. If there is none, its ships come only as far as the last thing in the way,
+   lie at anchor there and go back: `seaway` holds that shorter lane, or nothing where there is no room for one. */
+const seaway = new Map();
+function relane() {
+  const shutAt = i => S.road[i] || S.type[i] || !water[i];
+  for (const k of [...seaway.keys()]) if (!S.ports[k]) seaway.delete(k);
+  S.ports.forEach((P, k) => {
+    const was = seaway.has(k) ? seaway.get(k) : P.r;
+    if (P.r.some(shutAt)) {
+      const r = seaRoute(P.r[0]);
+      if (r) {
+        P.r = r;
+        seaway.delete(k);
+      } else {
+        let last = P.r.length - 1;
+        while (!shutAt(P.r[last])) last--;
+        const out = P.r.slice(last + 3);
+        seaway.set(k, out.length > 12 ? out : null);
+      }
+    } else seaway.delete(k);
+    /* ships on a lane that has changed are gone, and others come by the new one */
+    const now = seaway.has(k) ? seaway.get(k) : P.r;
+    if (!now || !was || now.length !== was.length || now.some((i, j) => i !== was[j])) ships = ships.filter(s => s.p !== k);
+  });
+}
 /* a container port on reclaimed land: cranes on the quay, stacks and sheds behind, a sea lane to the edge */
 function port() {
   const cand = [],

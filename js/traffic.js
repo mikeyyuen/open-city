@@ -765,6 +765,8 @@ function streetTraffic(dt) {
     const c = cars[k];
     if (c.bike) continue;
     let gap = ahead(lanes.get(((c.y * N + c.x) << 2) | c.d) ?? -1, laneNext, c.p, k, c.L);
+    /* held up by the one in front, in a queue, and not by the junction */
+    const queued = gap < 0.06;
     if (c.nd >= 0) {
       /* nobody in the way on this stretch: is there room where it means to go next? */
       if (gap > 1) gap = ahead(lanes.get(c.t) ?? -1, laneNext, c.p - 1, -1, c.L);
@@ -774,25 +776,26 @@ function streetTraffic(dt) {
     let aim = clamp((gap - 0.05) / 0.22, 0, 1);
     c.room = gap;
     /* Held up for a while, a driver thinks again about which way to turn, which is what undoes most knots.
-       One that has still not moved after a long wait edges through regardless. */
+       One at the head of a queue that has still not moved after a long wait gives up and is gone, fading out as
+       it faded in, and those behind move up. (It used to edge through regardless, straight through the others.) */
     if (aim < 0.05) {
-      c.j += dt;
+      if (!queued) c.j += dt;
       if ((c.w += dt) > 2) {
         c.w = 0;
         if (c.p > 0.3) c.nd = turn(c);
       }
-    } else if (c.j < 10) c.j = c.w = 0;
-    if (c.j > 10) {
-      aim = 0.5;
-      c.room = 9;
-      if ((c.j += dt) > 12) c.j = 0;
-    }
+    } else c.j = c.w = 0;
+    if (c.j > 10) c.out = 1;
     c.s += (aim - c.s) * Math.min(1, dt * (aim < c.s ? 9 : 3.5));
   }
   /* then everyone moves, and the list is packed down in place */
   let keep = 0;
   for (let k = 0; k < n; k++) {
     const c = cars[k];
+    if (c.out) {
+      if ((c.g = Math.min(c.g, 0.4) - dt) > 0) cars[keep++] = c;
+      continue;
+    }
     c.g += dt;
     if ((c.bike ? step(c, isRoad, dt) : drive(c, dt)) && (!near || inView(c.x, c.y, m))) cars[keep++] = c;
   }
