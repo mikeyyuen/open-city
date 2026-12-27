@@ -1,0 +1,71 @@
+/* The city record `S`: a blank one, and defaults for fields that older saves lack. */
+function defaults() {
+  S.e ??= { m: 3000, ex: 0, im: 0, cap: 1500, f: 1, fi: 0, fu: 1, al: {} };
+  S.sv ??= {};
+  S.hw ??= [];
+  S.ports ??= [];
+  S.airs ??= S.air ? [S.air] : [];
+  S.mags ??= [];
+  S.pads ??= S.pad != null ? [S.pad] : [];
+  S.wires ??= [];
+  S.fill ??= [];
+  S.era ??= 1;
+  S.cnt ??= new Array(64).fill(0);
+  S.farms ??= 0;
+  S.gr ??= 1;
+  S.ur ??= 0;
+  S.zones ??= [];
+  S.mk ??= [];
+  if (!S.out) {
+    const o = OUTN.map((n, k) => [hash(k, 7, 70), n])
+      .sort((a, b) => a[0] - b[0])
+      .slice(0, 6);
+    S.out = o.map(([h, n], k) => ({ n, side: k % 4, s: ((h * 997) % 6) | 0, b: ((h * 463) % 5) | 0, sea: /Port|Bay|mouth|harbour|pans|port/.test(n) }));
+    if (!S.out.some(o => o.sea)) S.out[0].sea = true;
+  }
+  for (const c of S.cen) c.civ ??= 0;
+}
+function blank(sd, land, old) {
+  seed = sd;
+  rs = (sd * 7919) | 0;
+  S = {
+    t: 0,
+    old: old ? 1 : 0,
+    land: land || LANDS[(hash(9, 9, 9) * LANDS.length) | 0],
+    name: '',
+    road: new Uint8Array(A),
+    type: new Uint8Array(A),
+    lvl: new Uint8Array(A),
+    vr: new Uint8Array(A),
+    yr: new Uint16Array(A),
+    cut: new Uint8Array(A),
+    cen: [],
+    log: [],
+    hist: [],
+    rail: [],
+    pop: 0,
+    jobs: 0,
+    done: [],
+    mile: 0,
+    cap: [0, 0, 0, 0],
+    vac: 0,
+    nr: 0
+  };
+  terrain();
+  S.name = pick(PRE) + pick(SUF);
+  val = new Float32Array(A);
+  bornT = new Float64Array(A).fill(-1e9);
+  rail = new Uint8Array(A);
+  magD = new Uint8Array(A);
+  zone = new Uint8Array(A);
+  nu = new Uint8Array(A);
+  stn = new Uint8Array(A);
+  roads = [];
+  defaults();
+}
+function say(t, x, y) {
+  S.log.push(x == null ? [year(), t] : [year(), t, x, y]);
+  if (S.log.length > 200) S.log.splice(1, 1);
+  news(t, x, y);
+  if (x != null && !booting) poi = { x, y, t: now };
+}

@@ -16,7 +16,11 @@ Tap anything to inspect it. Open the City report for services, planning, trade a
 
 ## Running it
 
-Everything is in one file, `index.html`, with no build step and no dependencies beyond an optional web font. Open it in a browser or serve the folder from any static host.
+There is no build step and nothing to install. Open `index.html` in a browser, or serve the folder from any static host. The only outside resource is an optional web font.
+
+## How the code is laid out
+
+`index.html` holds the page, `style.css` the looks, and `js/` the city. The scripts are ordinary ones, loaded in order and sharing one scope, rather than ES modules. That keeps the page working when it is opened straight from disk, and the order in `index.html` is the dependency order. Each file starts with a line saying what it is for.
 
 ## AI-generated code
 
