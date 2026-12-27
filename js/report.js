@@ -196,8 +196,8 @@ const TABS = {
       wage = S.mood > 0 ? 'booming' : S.mood < 0 ? 'in a slump' : 'steady';
     return (
       `<p>${plural(S.pop, 'person', 'people')} and ${plural(S.jobs, 'job')} across ${plural(S.cen.length, 'district')}, in the ${ERA[S.era].toLowerCase()}.</p>` +
-      `<div class="chips" id="layers">${LAYERS.map(l => `<button data-layer="${l[0]}" aria-pressed="${l[0] === layer}">${l[1]}</button>`).join('')}</div>` +
       `<canvas id="mini" role="img" aria-label="Map of the whole region. Tap a spot to go there."></canvas><p class="key" id="mapKey"></p><p class="key">Tap the map to go there.</p>` +
+      `<div class="chips" id="layers">${LAYERS.map(l => `<button data-layer="${l[0]}" aria-pressed="${l[0] === layer}">${l[1]}</button>`).join('')}</div>` +
       h3('At a glance') +
       facts([
         ['Happiness', pct(W.happy)],

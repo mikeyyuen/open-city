@@ -21,7 +21,14 @@ For whoever picks this up next. Work happens on `next`; `main` is the live site.
 
 ## In progress
 
-- Late-game checks and polish.
+- Nothing half-finished.
+
+## Known limits
+
+- After year 400 or so the map is full and the population levels off at roughly 700,000. Mayors, disasters, booms, renewal and starships carry on, but little new is built.
+- Traffic and commuting are worked out per district in turn, so the figures lag a few years behind, and the car share in the report is an estimate from how many people live near a stop.
+- A 2x2 building draws at the depth of its front tile, so a tall neighbour to its side can very occasionally be painted over.
+- Speed has only been measured with software rendering on a desktop machine, never on a real phone.
 
 ## Queue
 

@@ -113,6 +113,8 @@ function build() {
   const need = [0, 0.3, 0.6, 0.9, 1.13, 1.27][L] + (hash(x, y, 12) < 0.3 ? 0.4 : hash(x, y, 13) * 0.12),
     gate = [0, 60, 450, 4000, 20000, 100000][L];
   if (L > 2 && keepOut(i)) return;
+  /* most buildings are pulled down and replaced in the end; about a third are looked after */
+  if (year() - S.yr[i] > 90 && hash(x, y, 14) > 0.35 && !keepOut(i) && R() < 0.012) return put(i, t, L);
   if (L < 6 && v + R() * 0.12 > need && S.pop > gate && avg >= L - 1.1 && R() < 0.3 * S.gr * S.pace) {
     let k = t;
     const w = choose(i);

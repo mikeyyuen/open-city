@@ -103,11 +103,22 @@ function blank(sd, land, old) {
 /* everyday items make room for the ones worth remembering when the timeline gets long */
 const MINOR =
   /primary school|police station|fire station|becomes a district|new village|term for|fields|slump|boom|picks up|waterworks|railway station|metro line|trams start|elevated railway|industrial estate|moves out|is listed|waste|ferry|strike|tariff|trade|landfill/i;
+const MAJOR = /enters the|people\.$|founded as|first|planning act|railway arrives|starship|Mars|Moon/;
 function say(t, x, y) {
   S.log.push(x == null ? [year(), t] : [year(), t, x, y]);
   if (S.log.length > 260) {
-    const k = S.log.findIndex((l, i) => i && i < 200 && MINOR.test(l[1]));
-    S.log.splice(k > 0 ? k : 1, 1);
+    /* drop whatever is most crowded by its neighbours, so every century keeps something */
+    let k = 1,
+      least = 1e9;
+    for (let i = 1; i < 220; i++) {
+      const m = S.log[i][1],
+        gap = (S.log[i + 1][0] - S.log[i - 1][0] + 0.5) * (MINOR.test(m) ? 0.2 : MAJOR.test(m) ? 6 : 1);
+      if (gap < least) {
+        least = gap;
+        k = i;
+      }
+    }
+    S.log.splice(k, 1);
   }
   news(t, x, y);
   if (x != null && !booting) poi = { x, y, t: now };

@@ -711,14 +711,14 @@ function skyRing() {
   X.strokeStyle = g;
   X.lineWidth = 2.4;
   X.beginPath();
-  X.ellipse(W * 0.5, H * 0.62, W * 0.95, H * 0.56, -0.12, Math.PI * 1.02, Math.PI * 1.98);
+  X.ellipse(W * 0.5, H * 0.62, W * 0.95, H * 0.34, -0.12, Math.PI * 1.02, Math.PI * 1.98);
   X.stroke();
   if (night > 0.3) {
     X.fillStyle = '#fff';
     for (let k = 0; k < 14; k++) {
       const q = Math.PI * (1.1 + ((k / 14 + now / 90000) % 1) * 0.8),
         u = Math.cos(q) * W * 0.95,
-        v = Math.sin(q) * H * 0.56;
+        v = Math.sin(q) * H * 0.34;
       X.fillRect(W * 0.5 + u * 0.993 + v * 0.12, H * 0.62 + v * 0.993 - u * 0.12, 2, 2);
     }
   }

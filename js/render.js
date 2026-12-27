@@ -639,6 +639,7 @@ function frame(ms) {
     $('pop').textContent = S.pop.toLocaleString('en-GB');
     $('year').textContent = year();
     $('era').textContent = ERA[S.era];
+    place();
     if (sel >= 0) inspect(sel);
   }
   if (ms - saveT > 20000) {
