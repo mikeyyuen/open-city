@@ -81,6 +81,7 @@ function bake(c, j, q) {
     return;
   }
   const n = j === 2;
+  let top = c.Y + CS * 24;
   if (n)
     for (let y = 0; y < CS; y++)
       for (let x = 0; x < CS; x++)
@@ -95,24 +96,38 @@ function bake(c, j, q) {
         i = id(X1, Y1);
       if (hill[i]) {
         drawHill(g, i, n);
+        top = Math.min(top, (X1 + Y1) * HH - 125);
         continue;
       }
-      if (magD[i]) magPiece(g, i, n);
+      const [a, b] = scr(X1, Y1);
+      if (magD[i] || stn[i]) {
+        const m = magSprite(i, n, 1);
+        g.drawImage(m.c, a - m.ox, b - m.oy, m.w, m.h);
+        top = Math.min(top, b - 40);
+      }
       const p = thing(i, n, 1);
       if (!p) continue;
-      const [a, b] = scr(X1, Y1);
-      g.drawImage(p.c, a - p.ox, b - p.oy, p.c.width / SP, p.c.height / SP);
-      if (S.type[i] === MARK) spin(g, S.vr[i], a, b, 0, i, n);
+      g.drawImage(p.c, a - p.ox, b - p.oy, p.w, p.h);
+      if (b - p.oy < top) top = b - p.oy;
+      if (S.type[i] === MARK) {
+        spin(g, S.vr[i], a, b, 0, i, n);
+        top = Math.min(top, b - 90);
+      }
     }
+  l.top = Math.max(c.Y - TOP, top - 2);
 }
 /* the sprite standing on a tile, if any */
 function thing(i, n, f) {
   return S.type[i] ? bspr(i, n, f) : forest[i] && !S.cut[i] ? tspr(forestK(i), n, f) : null;
 }
+/* object layers have room above for towers; only the part that is used gets drawn */
 function put2(c, j) {
   const l = c.lay[j],
-    q = l.q;
-  X.drawImage(l.c, c.X - CS * HW - 48, c.Y - (j ? TOP : 8), l.c.width / q, l.c.height / q);
+    q = l.q,
+    y0 = c.Y - (j ? TOP : 8),
+    skip = j ? Math.max(0, Math.floor((l.top - y0) * q)) : 0,
+    h = l.c.height - skip;
+  if (h > 0) X.drawImage(l.c, 0, skip, l.c.width, h, c.X - CS * HW - 48, y0 + skip / q, l.c.width / q, h / q);
 }
 function diamond(c, col) {
   X.fillStyle = col;
@@ -383,40 +398,27 @@ function paint(i, ctx, E = 0.02) {
   }
 }
 
-function magPiece(c, i, n) {
-  const x = i % N,
-    y = (i / N) | 0,
-    g = { c, ox: (x - y) * HW, oy: (x + y) * HH, n, w: 0 },
-    ml = magD[i] & 15,
-    mt = magD[i] >> 4,
-    arm = (m, w, z0, z1, col) => {
-      for (let d = 0; d < 4; d++)
-        if ((m >> d) & 1) {
-          const [a, b] = DIR[d];
-          box(
-            g,
-            Math.min(0.5, 0.5 + a * 0.52) - (a ? 0 : w),
-            Math.min(0.5, 0.5 + b * 0.52) - (b ? 0 : w),
-            Math.max(0.5, 0.5 + a * 0.52) + (a ? 0 : w),
-            Math.max(0.5, 0.5 + b * 0.52) + (b ? 0 : w),
-            z0,
-            z1,
-            col
-          );
-        }
-    };
-  if (mt || stn[i]) {
+/* elevated lines: piers, deck and stations, as one sprite per shape of junction */
+function magPiece(g, m, st) {
+  const ml = m & 15,
+    mt = m >> 4;
+  const arm = (dirs, w, z0, z1, col) => {
+    for (let d = 0; d < 4; d++)
+      if ((dirs >> d) & 1) {
+        const [a, b] = DIR[d],
+          p = 0.5 + a * 0.52,
+          q = 0.5 + b * 0.52,
+          u = a ? 0 : w,
+          v = b ? 0 : w;
+        box(g, Math.min(0.5, p) - u, Math.min(0.5, q) - v, Math.max(0.5, p) + u, Math.max(0.5, q) + v, z0, z1, col);
+      }
+  };
+  if (mt || st) {
     box(g, 0.45, 0.45, 0.55, 0.55, 0, 11, '#6f7c82');
     arm(mt, 0.1, 11, 13.5, '#55626b');
-    if (stn[i]) {
+    if (st) {
       box(g, 0.2, 0.2, 0.8, 0.8, 13.5, 14.5, '#e9dfca');
-      for (const [a, b] of [
-        [0.22, 0.22],
-        [0.74, 0.22],
-        [0.22, 0.74],
-        [0.74, 0.74]
-      ])
-        box(g, a, b, a + 0.04, b + 0.04, 14.5, 20, '#8b979b');
+      for (const a of [0.22, 0.74]) for (const b of [0.22, 0.74]) box(g, a, b, a + 0.04, b + 0.04, 14.5, 20, '#8b979b');
       box(g, 0.18, 0.18, 0.82, 0.82, 20, 21.2, '#c8493c');
     }
   }
@@ -425,3 +427,4 @@ function magPiece(c, i, n) {
     arm(ml, 0.07, 15, 18, '#e9eef0');
   }
 }
+const magSprite = (i, n, f) => sprite('g' + magD[i] + '_' + stn[i], 30, n, g => magPiece({ ...g, w: 0 }, magD[i], stn[i]), f);

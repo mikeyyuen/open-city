@@ -249,27 +249,103 @@ function tree(g, u, v, k, s = 1) {
 const SP = 2;
 let sprites = new Map(),
   spent = 0;
+/* Sprites are drawn once on a shared scratch canvas, then cropped to what was actually painted. Reading the
+   pixels back also gives, for every 12-pixel strip, the span the sprite touches (ext) and the span it fills
+   solidly (occ), which is what lets the near view skip buildings hidden behind others. */
+const scratch = document.createElement('canvas');
+scratch.width = 288;
+scratch.height = 1200;
+const scx = scratch.getContext('2d', { willReadFrequently: true });
+function trim(W2, H2) {
+  const w = W2 * SP,
+    h = H2 * SP,
+    d = scx.getImageData(0, 0, w, h).data,
+    n = W2 / 12,
+    ext = new Float32Array(n * 2),
+    occ = new Float32Array(n * 2);
+  let x0 = w,
+    x1 = 0,
+    y0 = h,
+    y1 = 0;
+  for (let k = 0; k < n; k++) {
+    let t = h,
+      b = -1,
+      run = -1,
+      bt = 0,
+      bb = 0;
+    const a = k * 24,
+      e = a + 24;
+    for (let y = 0; y < h; y++) {
+      let any = 0,
+        solid = 1;
+      for (let x = a, q = (y * w + a) * 4 + 3; x < e; x++, q += 4) {
+        const v = d[q];
+        if (v > 3) {
+          any = 1;
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+        }
+        if (v < 160) solid = 0;
+      }
+      if (any) {
+        if (y < t) t = y;
+        b = y;
+      }
+      if (solid) {
+        if (run < 0) run = y;
+        if (y + 1 - run > bb - bt) {
+          bt = run;
+          bb = y + 1;
+        }
+      } else run = -1;
+    }
+    ext[k * 2] = t / SP;
+    ext[k * 2 + 1] = (b + 1) / SP;
+    occ[k * 2] = bt / SP;
+    occ[k * 2 + 1] = bb / SP;
+    if (t < y0) y0 = t;
+    if (b > y1) y1 = b;
+  }
+  return { x0: Math.min(x0, x1), y0: Math.min(y0, y1), w: Math.max(1, x1 - x0 + 1), h: Math.max(1, y1 - y0 + 1), ext, occ };
+}
 /* builds on demand; when a frame has spent its budget, last season's sprite (or nothing) stands in */
 function sprite(key, H, n, draw, force, W2 = 72) {
   const k = key + (n ? 'n' : 'd'),
-    f = k + season;
-  let s = sprites.get(f);
-  if (s) return s;
+    f = k + season,
+    old = sprites.get(f);
+  if (old) return old;
   if (!force && spent > 7) return sprites.get(k + ((season + 3) % 4)) || null;
   const t0 = performance.now(),
-    c = document.createElement('canvas');
-  c.width = W2 * SP;
-  c.height = (H + 42) * SP;
-  const g = { c: c.getContext('2d'), ox: W2 / 2, oy: H + 10, n, w: season === 3, s: season };
-  g.c.scale(SP, SP);
+    oy = H + 10,
+    H2 = H + 42;
+  if (scratch.height < H2 * SP) scratch.height = H2 * SP;
+  scx.setTransform(1, 0, 0, 1, 0, 0);
+  scx.globalAlpha = 1;
+  scx.clearRect(0, 0, W2 * SP, H2 * SP);
+  scx.setTransform(SP, 0, 0, SP, 0, 0);
+  const g = { c: scx, ox: W2 / 2, oy, n, w: season === 3, s: season };
   let q = 0;
   for (const h of key) q = (Math.imul(q ^ h.charCodeAt(0), 16777619) + 7) | 0;
   g.r = () => {
     q = (Math.imul(q ^ (q >>> 15), 2246822507) + 0x9e3779b9) | 0;
     return ((q ^ (q >>> 13)) >>> 0) / 4294967296;
   };
+  scx.save();
+  scx.beginPath();
+  scx.rect(0, 0, W2, H2);
+  scx.clip();
   draw(g);
-  s = { c, H, ox: W2 / 2, oy: H + 10 };
+  scx.restore();
+  const b = trim(W2, H2),
+    c = document.createElement('canvas');
+  c.width = b.w;
+  c.height = b.h;
+  c.getContext('2d').drawImage(scratch, b.x0, b.y0, b.w, b.h, 0, 0, b.w, b.h);
+  for (let k = 0; k < b.ext.length; k++) {
+    b.ext[k] -= oy;
+    b.occ[k] -= oy;
+  }
+  const s = { c, H, ox: W2 / 2 - b.x0 / SP, oy: oy - b.y0 / SP, w: b.w / SP, h: b.h / SP, half: W2 / 2, ext: b.ext, occ: b.occ };
   sprites.set(f, s);
   spent += performance.now() - t0;
   return s;

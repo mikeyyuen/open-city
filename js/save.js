@@ -160,6 +160,7 @@ function start(d, sd, land) {
   }
   bornT.fill(-1e9);
   sprites.clear();
+  waves = null;
   newChunks();
   first = true;
   booting = false;

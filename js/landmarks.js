@@ -1135,7 +1135,7 @@ function bspr(i, n, f) {
     l = S.lvl[i],
     v = t === MARK ? S.vr[i] : S.vr[i] % (t === PARK ? 12 : t === FARM ? 40 : 18);
   if (t === MARK && v > 99) return null;
-  return sprite('b' + t + l + '_' + v, HT(t, l, v), n, drawB(t, l, v), f, t === MARK && BIGK.has(v) ? 132 : 72);
+  return sprite('b' + t + l + '_' + v, HT(t, l, v), n, drawB(t, l, v), f, t === MARK && BIGK.has(v) ? 144 : 72);
 }
 function tspr(k, n, f) {
   return sprite(
@@ -1191,6 +1191,6 @@ function drawHill(c, i, n) {
   const z = (a + b + d + e) / 4;
   if (z < 20 && hash(x, y, 45) < 0.34) {
     const t = tspr(3 + ((hash(x, y, 46) * 3) | 0), n, 1);
-    if (t) c.drawImage(t.c, g.ox - t.ox, g.oy - z - t.oy, 72, t.c.height / SP);
+    if (t) c.drawImage(t.c, g.ox - t.ox, g.oy - z - t.oy, t.w, t.h);
   }
 }

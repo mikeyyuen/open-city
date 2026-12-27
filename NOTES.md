@@ -5,6 +5,8 @@ For whoever picks this up next. Work happens on `next`; `main` is the live site.
 ## Done
 
 - Split the single file into `style.css` and ordered scripts in `js/`, formatted with Prettier (`npx prettier --write js style.css index.html`). Checked against the old build: the same seed grows an identical city.
+- Renderer: sprites cropped to what is painted; buildings fully hidden behind nearer ones are skipped; baked layers drawn without their empty top; open sea drawn as one shape. Resolution drops by itself on slow devices (`pace()` in `render.js`).
+- Simulation: `fields()` (land value) rewritten row by row with running sums, same results.
 
 ## In progress
 

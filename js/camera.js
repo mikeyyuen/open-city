@@ -13,8 +13,10 @@ const cam = { x: 0, y: N * HH, z: 1.2, auto: true, bb: null };
 let W = 0,
   H = 0,
   dpr = 1;
+let quality = 1,
+  autoQuality = true;
 function size() {
-  dpr = Math.min(devicePixelRatio || 1, 2);
+  dpr = Math.min(devicePixelRatio || 1, 2) * quality;
   W = innerWidth;
   H = innerHeight;
   cv.width = W * dpr;
