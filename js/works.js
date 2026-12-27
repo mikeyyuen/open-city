@@ -44,7 +44,7 @@ function block(w, h, want, all) {
   for (let b = 0; b < h; b++)
     for (let a = 0; a < w; a++) {
       const j = id(x + a, y + b),
-        f = a === w - 1 && b === h - 1;
+        f = w === 3 && h === 3 ? a === 1 && b === 1 : a === w - 1 && b === h - 1;
       put(j, MARK, 1);
       S.vr[j] = typeof all === 'number' ? (f ? all : all + 100) : all[b * w + a];
       if (f) q = j + 1;
@@ -306,24 +306,6 @@ function maglev(tx, ty, kind = 0, sx = S.cen[0].x, sy = S.cen[0].y) {
   for (const [x, y] of p) dirty(x, y, 0);
   return gl + 1;
 }
-/* low nibble of magD: maglev directions; high nibble: elevated railway directions */
-function magBuild() {
-  magD.fill(0);
-  stn.fill(0);
-  S.mags.forEach((L, q) => {
-    const sh = S.mk[q] ? 4 : 0;
-    for (let k = 0; k < L.length; k++) {
-      const a = L[k];
-      if (sh && (k % 8 === 0 || k === L.length - 1)) stn[a] = 1;
-      if (k === L.length - 1) break;
-      const b = L[k + 1],
-        d = DIR.findIndex(([p, r]) => a + p + r * N === b);
-      if (d < 0) continue;
-      magD[a] |= 1 << (d + sh);
-      magD[b] |= 1 << (((d + 2) % 4) + sh);
-    }
-  });
-}
 function landmark(k) {
   let b = -1,
     bs = -9;
@@ -336,12 +318,14 @@ function landmark(k) {
     let sea = 0;
     for (const [a, c] of DIR) if (water[id(x + a, y + c)]) sea = 1;
     let s;
-    if (k === 5 || k === 12 || k === 35 || k === 41) {
+    if (k === 5 || k === 12 || k === 35 || k === 41 || k === 81) {
       if (!sea || (k === 5 ? nr : !nr)) continue;
       const D = wdNear(x, y);
       if (D < (k === 41 ? 1 : 3)) continue;
       s = k === 5 ? D * 0.3 - val[i] : D * 0.12 + val[i] * 0.4;
     } else if (far) {
+      /* cheap test first: could this tile beat the best so far? */
+      if (0.8 - Math.abs(val[i] - 0.1) * 4 <= bs) continue;
       const [, d] = nearest(x, y);
       if (d > 34) continue;
       s = 0.6 - Math.abs(val[i] - 0.1) * 4 - (S.type[i] && S.type[i] < 4 ? 1 : 0) - (k !== 8 && !nr ? 0.6 : 0);
@@ -363,7 +347,7 @@ function landmark(k) {
     return b + 1;
   }
 }
-/* each district slowly gains its own chapel, school, fire station, library and hospital */
+/* a public building near c, on the least valuable plot that has a street; in a packed centre it replaces a tower */
 function civic(c, k) {
   let b = -1,
     bs = -9;
@@ -371,8 +355,8 @@ function civic(c, k) {
     for (let x = c.x - 6; x <= c.x + 6; x++) {
       if (!landAt(x, y)) continue;
       const i = id(x, y);
-      if (S.road[i] || S.type[i] === MARK || S.lvl[i] > 3 || nu[i] || !nearRoad(x, y)) continue;
-      const s = R() - Math.hypot(x - c.x, y - c.y) * 0.08 - S.lvl[i] * 0.1;
+      if (S.road[i] || S.type[i] === MARK || nu[i] || !nearRoad(x, y)) continue;
+      const s = R() - Math.hypot(x - c.x, y - c.y) * 0.08 - S.lvl[i] * 0.1 - (S.lvl[i] > 3 ? 2 : 0);
       if (s > bs) {
         bs = s;
         b = i;
@@ -381,7 +365,7 @@ function civic(c, k) {
   if (b < 0) return 0;
   put(b, MARK, 1);
   S.vr[b] = k;
-  return 1;
+  return b + 1;
 }
 /* runway, apron, terminal, tower and hangars on a 11 by 3 strip, joined to the road network */
 function airport(L = 11) {

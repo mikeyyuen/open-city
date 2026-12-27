@@ -247,13 +247,14 @@ function tree(g, u, v, k, s = 1) {
 
 /* ---------- sprites ---------- */
 const SP = 2;
-let sprites = new Map(),
+let spritePx = 0,
+  sprites = new Map(),
   spent = 0;
 /* Sprites are drawn once on a shared scratch canvas, then cropped to what was actually painted. Reading the
    pixels back also gives, for every 12-pixel strip, the span the sprite touches (ext) and the span it fills
    solidly (occ), which is what lets the near view skip buildings hidden behind others. */
 const scratch = document.createElement('canvas');
-scratch.width = 288;
+scratch.width = 480;
 scratch.height = 1200;
 const scx = scratch.getContext('2d', { willReadFrequently: true });
 function trim(W2, H2) {
@@ -313,11 +314,14 @@ function sprite(key, H, n, draw, force, W2 = 72) {
   const k = key + (n ? 'n' : 'd'),
     f = k + season,
     old = sprites.get(f);
-  if (old) return old;
+  if (old) {
+    old.seen = frameN;
+    return old;
+  }
   if (!force && spent > 7) return sprites.get(k + ((season + 3) % 4)) || null;
   const t0 = performance.now(),
     oy = H + 10,
-    H2 = H + 42;
+    H2 = H + (W2 > 150 ? 60 : 42);
   if (scratch.height < H2 * SP) scratch.height = H2 * SP;
   scx.setTransform(1, 0, 0, 1, 0, 0);
   scx.globalAlpha = 1;
@@ -345,7 +349,8 @@ function sprite(key, H, n, draw, force, W2 = 72) {
     b.ext[k] -= oy;
     b.occ[k] -= oy;
   }
-  const s = { c, H, ox: W2 / 2 - b.x0 / SP, oy: oy - b.y0 / SP, w: b.w / SP, h: b.h / SP, half: W2 / 2, ext: b.ext, occ: b.occ };
+  const s = { c, H, ox: W2 / 2 - b.x0 / SP, oy: oy - b.y0 / SP, w: b.w / SP, h: b.h / SP, half: W2 / 2, ext: b.ext, occ: b.occ, seen: frameN };
+  spritePx += b.w * b.h;
   sprites.set(f, s);
   spent += performance.now() - t0;
   return s;

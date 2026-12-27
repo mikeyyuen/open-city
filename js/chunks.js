@@ -288,10 +288,47 @@ function paint(i, ctx, E = 0.02) {
     }
     const pv = arm(0.1, 0.9);
     for (const r of pv) rect(r, W ? '#f0e4c9' : season === 3 ? '#e3e8e8' : '#ddd6c6');
-    const hw = S.road[i] === 2;
-    for (const r of arm(hw ? 0.15 : 0.22, hw ? 0.85 : 0.78)) rect(r, hw ? '#454f58' : season === 3 ? '#6d7880' : '#5b6670');
-    const c = hw ? '#ffd21fee' : '#ffffffcc';
-    if (n[0] && n[2] && !n[1] && !n[3]) {
+    if (S.road[i] === 4) {
+      /* a paved street for walking, with café tables here and there */
+      for (const r of arm(0.1, 0.9)) rect(r, season === 3 ? '#dfe0dc' : '#e0c9a6');
+      for (let k = 0; k < 5; k++)
+        for (let j = k & 1; j < 5; j += 2)
+          rect([0.12 + k * 0.155, 0.12 + j * 0.155, 0.12 + (k + 1) * 0.155, 0.12 + (j + 1) * 0.155], season === 3 ? '#d2d4d0' : '#d3b48c');
+      if (h < 0.45)
+        for (const [u, v] of [
+          [0.32, 0.34],
+          [0.66, 0.62]
+        ]) {
+          disc({ ...g, w: 0, n: 0 }, u, v, 0.09, 6, ['#e0483a', '#f4f4ef', '#2f5fa8', '#ffd21f'][((h * 40 + u * 10) | 0) % 4]);
+        }
+      return;
+    }
+    const hw = S.road[i] === 2,
+      bv = S.road[i] === 3 && !W,
+      bike = bv && law('cycle');
+    for (const r of arm(hw || bv ? 0.15 : 0.22, hw || bv ? 0.85 : 0.78)) rect(r, hw ? '#454f58' : season === 3 ? '#6d7880' : '#5b6670');
+    if (bike)
+      for (const [p, q] of [
+        [0.17, 0.23],
+        [0.77, 0.83]
+      ]) {
+        if (n[0] && n[2]) rect([-0.01, p, 1.01, q], '#b5533f');
+        if (n[1] && n[3]) rect([p, -0.01, q, 1.01], '#b5533f');
+      }
+    const tr = tramD[i];
+    if (tr)
+      for (const o of [0.44, 0.56]) {
+        if (tr & 1) rect([0.5, o - 0.012, 1.01, o + 0.012], '#c9d2d6');
+        if (tr & 4) rect([-0.01, o - 0.012, 0.5, o + 0.012], '#c9d2d6');
+        if (tr & 2) rect([o - 0.012, 0.5, o + 0.012, 1.01], '#c9d2d6');
+        if (tr & 8) rect([o - 0.012, -0.01, o + 0.012, 0.5], '#c9d2d6');
+      }
+    const c = hw ? '#ffd21fee' : '#ffffffcc',
+      ew = n[0] && n[2] && !n[1] && !n[3],
+      ns = n[1] && n[3] && !n[0] && !n[2];
+    if (bv && !tr && (ew || ns)) rect(ew ? [-0.01, 0.46, 1.01, 0.54] : [0.46, -0.01, 0.54, 1.01], season === 3 ? '#e8f0ee' : '#6fae52');
+    else if (tr) {
+    } else if (n[0] && n[2] && !n[1] && !n[3]) {
       rect([0.12, 0.48, 0.38, 0.52], c);
       rect([0.62, 0.48, 0.88, 0.52], c);
     } else if (n[1] && n[3] && !n[0] && !n[2]) {
@@ -413,14 +450,34 @@ function magPiece(g, m, st) {
         box(g, Math.min(0.5, p) - u, Math.min(0.5, q) - v, Math.max(0.5, p) + u, Math.max(0.5, q) + v, z0, z1, col);
       }
   };
-  if (mt || st) {
+  if (mt || st & 1) {
     box(g, 0.45, 0.45, 0.55, 0.55, 0, 11, '#6f7c82');
     arm(mt, 0.1, 11, 13.5, '#55626b');
-    if (st) {
+    if (st & 1) {
       box(g, 0.2, 0.2, 0.8, 0.8, 13.5, 14.5, '#e9dfca');
       for (const a of [0.22, 0.74]) for (const b of [0.22, 0.74]) box(g, a, b, a + 0.04, b + 0.04, 14.5, 20, '#8b979b');
       box(g, 0.18, 0.18, 0.82, 0.82, 20, 21.2, '#c8493c');
     }
+  }
+  /* a tram shelter, and the way down to the metro, both on the pavement corner */
+  if (st & 2) {
+    box(g, 0.86, 0.62, 0.98, 0.9, 0, 0.8, '#d8d2c4');
+    box(g, 0.95, 0.64, 0.97, 0.88, 0.8, 7, '#8fc4d0');
+    box(g, 0.85, 0.6, 0.99, 0.92, 7, 8, '#2e8b3d');
+  }
+  if (st & 4) {
+    box(g, 0.02, 0.82, 0.2, 0.98, 0, 5, '#5b6670', '#23292e');
+    box(g, 0.0, 0.8, 0.22, 1, 8.5, 9.6, '#2f5fa8');
+    box(g, 0.18, 0.94, 0.2, 0.96, 0, 17, '#8b979b');
+    const c = g.c,
+      x = g.ox + (0.19 - 0.95) * HW,
+      y = g.oy + (0.19 + 0.95) * HH - 18;
+    c.fillStyle = g.n ? '#6fa8ff' : '#2f5fa8';
+    c.beginPath();
+    c.arc(x, y, 3.2, 0, 7);
+    c.fill();
+    c.fillStyle = '#fff';
+    c.fillRect(x - 2, y - 0.8, 4, 1.6);
   }
   if (ml) {
     box(g, 0.46, 0.46, 0.54, 0.54, 0, 15, '#aab6b8');

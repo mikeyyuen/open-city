@@ -32,35 +32,59 @@ function step(m, ok, dt) {
   m.b += (ty - m.b) * k;
   return ok(m.x, m.y);
 }
-const isRoad = (x, y) => !!roadAt(x, y),
+const isRoad = (x, y) => inn(x, y) && S.road[id(x, y)] > 0 && S.road[id(x, y)] < 4,
   isSea = (x, y) => inn(x, y) && water[id(x, y)] && wd[id(x, y)] > 1 && !S.road[id(x, y)] && !S.type[id(x, y)];
-function movers(dt) {
-  const want = calm ? 0 : Math.min(600, (S.nr / 6 + Math.sqrt(S.pop) / 3) | 0);
-  if (cars.length < want)
-    for (let k = 0; k < 4 && cars.length < want; k++) {
-      const i = S.hw.length && rnd() < 0.2 ? S.hw[(rnd() * S.hw.length) | 0].i : roads[(rnd() * roads.length) | 0];
-      {
-        cars.push({
-          x: i % N,
-          y: (i / N) | 0,
-          d: (rnd() * 4) | 0,
-          p: 1,
-          v: 1.1 + rnd() * 0.7,
-          st: 0.72,
-          o: 0.13,
-          c: CARC[(rnd() * 6) | 0],
-          bus: S.pop > 1500 && rnd() < 0.08,
-          van: rnd() < 0.2,
-          tram: S.pop > 20000 && rnd() < 0.05,
-          lorry: S.hw.length > 0 && rnd() < 0.14,
-          gt: S.pop > 800 && rnd() < 0.05
-        });
-        const m = cars[cars.length - 1];
-        m.p = 0;
-        if (!isRoad(m.x + DIR[m.d][0], m.y + DIR[m.d][1])) cars.pop();
-      }
+/* Cars only exist near the camera: close up, streets in view fill in proportion to their traffic. */
+const inView = (x, y, m) => {
+  const sx = (x - y) * HW,
+    sy = (x + y) * HH;
+  return Math.abs(sx - cam.x) < W / cam.z / 2 + m && Math.abs(sy - cam.y) < H / cam.z / 2 + m;
+};
+function newCar(i) {
+  const x = i % N,
+    y = (i / N) | 0,
+    d = (rnd() * 4) | 0,
+    bike = law('cycle') && S.road[i] === 3 && rnd() < 0.3;
+  if (!isRoad(x, y) || !isRoad(x + DIR[d][0], y + DIR[d][1])) return;
+  const trunk = S.road[i] === 2,
+    q = rnd();
+  cars.push({
+    x,
+    y,
+    d,
+    p: 0,
+    v: bike ? 0.8 : (S.era < 3 ? 0.6 : 1.1) + rnd() * 0.7 + (trunk ? 0.8 : 0),
+    st: trunk ? 0.97 : 0.72,
+    o: bike ? 0.29 : S.road[i] === 3 ? 0.17 : 0.13,
+    c: CARC[(rnd() * 6) | 0],
+    bike,
+    cart: S.era < 3,
+    lorry: S.era > 2 && q < (trunk ? 0.4 : 0.08),
+    bus: S.era > 2 && q > 0.9,
+    gt: S.era > 2 && q > 0.86 && q < 0.9,
+    van: S.era > 2 && q > 0.7 && q < 0.86
+  });
+}
+function traffic2(dt) {
+  const near = cam.z > 0.55,
+    area = Math.max(1, (W * H) / (cam.z * cam.z) / 576),
+    want = calm ? 0 : near ? Math.min(240, area * 0.16) : Math.min(420, (S.nr / 6 + Math.sqrt(S.pop) / 3) | 0),
+    m = 120;
+  if (near)
+    for (let k = 0; k < 40 && cars.length < want; k++) {
+      const u = cam.x + (rnd() - 0.5) * (W / cam.z + m),
+        v = cam.y + (rnd() - 0.5) * (H / cam.z + m),
+        x = (u / HW + v / HH) >> 1,
+        y = (v / HH - u / HW) >> 1;
+      if (inn(x, y) && S.road[id(x, y)] && rnd() < 0.12 + traffic[id(x, y)] * 0.8 + (S.road[id(x, y)] === 2 ? 0.5 : 0)) newCar(id(x, y));
     }
-  cars = cars.filter(m => step(m, isRoad, dt)).slice(0, want);
+  else for (let k = 0; k < 4 && cars.length < want; k++) newCar(roads[(rnd() * roads.length) | 0]);
+  cars = cars.filter(c => step(c, isRoad, dt) && (!near || inView(c.x, c.y, m)));
+  if (cars.length > want + 60) cars.length = want + 60;
+}
+function movers(dt) {
+  traffic2(dt);
+  wildlife(dt);
   if (!calm && boats.length < Math.min(40, 6 + S.cen.length * 2))
     for (let k = 0; k < 20; k++) {
       const i = (rnd() * A) | 0,
@@ -169,27 +193,21 @@ function movers(dt) {
     s.pos = rps(L, s.s);
   }
   ships = ships.filter(s => !s.dead);
+  /* line vehicles pause at stops and turn round at the ends */
   S.mags.forEach((L, k) => {
-    const mt = S.mk[k],
-      m = (mgs[k] ??= { s: 0, v: 1, w: 0 });
-    if (m.w > 0) {
-      m.w -= dt;
-      return;
-    }
-    m.s += m.v * dt * (mt ? 4.5 : 8);
+    const [, speedOf, , gap] = LINE[S.mk[k] || 0],
+      m = (mgs[k] ??= { s: (k * 7) % L.length, v: 1, w: 0 });
+    if (!speedOf) return;
+    if (m.w > 0) return void (m.w -= dt);
+    m.s += m.v * dt * speedOf;
     const j = Math.round(m.s);
-    if (mt && j % 8 === 0 && j !== m.ls && Math.abs(m.s - j) < 0.2) {
+    if (gap && j % gap === 0 && j !== m.ls && Math.abs(m.s - j) < 0.2) {
       m.ls = j;
       m.w = 1.1;
     }
-    if (m.s > L.length - 1) {
-      m.s = L.length - 1;
-      m.v = -1;
-      m.w = 3;
-      m.ls = -1;
-    } else if (m.s < 0) {
-      m.s = 0;
-      m.v = 1;
+    if (m.s > L.length - 1 || m.s < 0) {
+      m.v = m.s < 0 ? 1 : -1;
+      m.s = clamp(m.s, 0, L.length - 1);
       m.w = 3;
       m.ls = -1;
     }
@@ -333,6 +351,12 @@ function mgCar(m) {
   const d = Math.hypot(m.fx, m.fy),
     fx = d > 0.01 ? m.fx / d : 1,
     fy = d > 0.01 ? m.fy / d : 0;
+  if (m.mt === 2) {
+    obox(m.a, m.b, fx, fy, 0.4, 0.085, 0.8, 4, '#2e8b3d');
+    obox(m.a, m.b, fx, fy, 0.4, 0.085, 4, 7.4, night > 0.5 ? '#ffe9b8' : '#cfe3ea');
+    obox(m.a, m.b, fx, fy, 0.4, 0.085, 7.4, 9, '#f6f4ec');
+    return;
+  }
   if (m.mt) {
     obox(m.a, m.b, fx, fy, 0.42, 0.11, 13.5, 16, '#b8322a');
     obox(m.a, m.b, fx, fy, 0.42, 0.11, 16, 18, night > 0.5 ? '#ffe9b8' : '#f2ead8');
@@ -510,6 +534,15 @@ function mover(m, see) {
     X.globalAlpha = night * 0.9;
     X.drawImage(glow, hx - 9, hy - 6, 18, 12);
     X.globalAlpha = 1;
+  }
+  if (m.bike) return cyclist(m);
+  if (m.cart) {
+    /* horse and cart */
+    const [p, q] = DIR[m.d],
+      horse = () => prism(m.a + p * 0.17, m.b + q * 0.17, 0.07, 0.025, 1.4, 4.4, '#7a5236', ax),
+      body = () => prism(m.a - p * 0.04, m.b - q * 0.04, 0.09, 0.05, 1.2, 4, '#b98a5e', ax);
+    p + q > 0 ? (body(), horse()) : (horse(), body());
+    return;
   }
   if (m.lorry || m.gt) {
     const [p, q] = DIR[m.d],

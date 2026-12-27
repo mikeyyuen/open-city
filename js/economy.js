@@ -5,9 +5,9 @@ function amenity(j) {
   if (t === PARK) return 0.05;
   if (t === IND) return -0.022;
   if (water[j]) return 0.008;
-  if (t !== MARK) return 0;
+  if (t !== MARK) return stn[j] ? (stn[j] & 4 ? 0.09 : 0.04) : 0;
   const k = S.vr[j] % 100;
-  return k < 20 || (k > 27 && k < 37) ? 0.04 : k === 44 || k === 46 || k === 42 || k === 14 ? -0.03 : 0;
+  return k < 20 || (k > 27 && k < 37) || k > 79 ? 0.04 : k === 44 || k === 46 || k === 42 || k === 14 ? -0.03 : 0;
 }
 /* Land value for rows y0 to y1: distance to every centre, then what is nearby. Written row by row with running
    sums, because this is the busiest loop in the simulation. */
@@ -76,32 +76,53 @@ function census() {
     fm = 0,
     ur = 0;
   const c = [0, 0, 0, 0],
-    n = new Array(64).fill(0);
+    n = new Array(100).fill(0);
   S.nr = roads.length;
+  cellsReset();
   for (let i = 0; i < A; i++) {
     const t = S.type[i];
+    if (!t && !S.road[i] && !forest[i] && val[i] <= 0.05) continue;
+    const q8 = cellOf(i);
     if (S.road[i]) {
       if (val[i] > 0.05) ur++;
       continue;
     }
     if (t === RES) {
-      p += ppl(i);
+      const h = ppl(i);
+      p += h;
+      cell.pop[q8] += h;
       c[1] += S.lvl[i];
     } else if (t === COM) {
       const q = JOBS[S.lvl[i]];
       j += q;
       cj += q;
+      cell.jobs[q8] += q;
       c[2] += S.lvl[i];
     } else if (t === IND) {
       const q = IJ[S.lvl[i]];
       j += q;
       ij += q;
+      cell.jobs[q8] += q;
+      cell.ind[q8] += S.vr[i] > 125 ? 1 : [0, 0.4, 3, 5][S.lvl[i]];
       c[3] += S.lvl[i];
     } else if (t === MARK) {
-      if (S.vr[i] < 64) n[S.vr[i]]++;
+      if (S.vr[i] < 100 && !wip.has(i)) {
+        n[S.vr[i]]++;
+        sites[S.vr[i]].push(i);
+        if (HOUSE[S.vr[i]]) {
+          p += HOUSE[S.vr[i]];
+          cell.pop[q8] += HOUSE[S.vr[i]];
+        }
+      }
     } else {
       if (t === FARM) fm++;
+      if (t === PARK) cell.green[q8]++;
+      else if (!t && forest[i] && !S.cut[i]) cell.green[q8] += 0.3;
       if (((!t && val[i] > 0.05) || (t === FARM && val[i] > 0.16)) && landAt(i % N, (i / N) | 0) && nearRoad(i % N, (i / N) | 0)) v++;
+    }
+    if (t && t !== FARM) {
+      cell.built[q8]++;
+      cell.land[q8] += val[i];
     }
   }
   S.pop = p;
@@ -113,12 +134,14 @@ function census() {
   S.farms = fm;
   S.ij = ij;
   S.cj = cj;
+  commute();
+  cellsUpdate();
   services();
 }
 /* ---------- services, money and trade ---------- */
 const localFood = () => {
   const n = S.cnt;
-  return S.farms * 14 + n[12] * 4000 + n[48] * 2500 + n[49] * 30000 + n[47] * 1500;
+  return S.farms * (knows('rotate') ? 16 : 14) + n[12] * 4000 + n[48] * 2500 + n[49] * 30000 + n[47] * 1500;
 };
 function services() {
   const n = S.cnt,
@@ -127,8 +150,11 @@ function services() {
     on = k => (p > k ? 1 : 0);
   S.fd = localFood();
   S.sv = {
-    p: [(n[14] * 30000 * (E.fu ?? 1) + n[8] * 2500 + n[37] * 4000 + n[38] * 220000 + n[39] * 900000 + n[46] * 25000) | 0, (on(1200) * (p + S.jobs * 0.5)) | 0],
-    w: [1500 + n[32] * 6000 + n[41] * 45000 + n[43] * 400000, on(300) * p],
+    p: [
+      (n[14] * 30000 * (E.fu ?? 1) + n[8] * 2500 + n[37] * 4000 + n[38] * 220000 + n[39] * 900000 + n[46] * 25000 + n[70] * 12000 + n[89] * 900000) | 0,
+      (on(1200) * (p + S.jobs * 0.5)) | 0
+    ],
+    w: [1500 + n[32] * 6000 + n[41] * 45000 * (knows('pumps') ? 1.2 : 1) + n[43] * 400000, on(300) * p],
     s: [2500 + n[42] * 120000, on(1500) * p],
     r: [2000 + n[44] * 12000 + n[45] * 50000 + n[46] * 90000, on(800) * p],
     f: [(localFood() + (E.fi || 0)) | 0, on(1000) * p]
@@ -139,26 +165,85 @@ function services() {
     if (b) g = Math.min(g, a / b);
   }
   S.gr = clamp(g, 0.35, 1) ** 1.5;
+  /* contented cities draw people in; slumps slow the builders down */
+  S.pace = clamp(0.62 + (S.wel.happy ?? 0.6) * 0.62, 0.7, 1.15) * S.boom;
+}
+/* visitors come for landmarks, wonders, parks and beaches, as far as there are ways to get here */
+function tourism() {
+  let kinds = 0,
+    sights = 0;
+  for (let k = 0; k < 100; k++)
+    if (sites[k].length && !(k > 19 && k < 33) && !(k > 36 && k < 74)) {
+      kinds++;
+      sights += Math.min(3, sites[k].length) * (k >= 80 ? 9 : 1);
+    }
+  const ways = 400 + S.hw.length * 6000 + (S.rail.length > 12 ? 20000 : 0) + S.ports.length * 25000 + S.airs.length * 70000 + S.pads.length * 9000;
+  const pull =
+    (sights * 420 + kinds * 300) * (1 + Math.min(1.5, S.pop / 200000)) * (0.6 + (S.wel.happy || 0.5)) * (1.2 - (S.wel.crime || 0)) * (law('visit') ? 1.3 : 1);
+  S.guests = Math.round(Math.min(ways, S.pop > 300 ? pull : 0));
+}
+/* slumps and booms: a few years each, with long ordinary stretches between */
+function cycle() {
+  if (S.pop < 1500) return;
+  if ((S.turn = (S.turn || 4 + R() * 6) - 1) > 0) return;
+  const was = S.mood || 0;
+  S.mood = was ? 0 : R() < 0.55 ? 1 : -1;
+  S.turn = S.mood ? 3 + R() * 4 : 6 + R() * 12;
+  S.boom = S.mood > 0 ? 1.12 : S.mood < 0 ? 0.74 : 1;
+  const w = SELLS[(R() * 6) | 0];
+  if (S.mood > 0)
+    say(
+      pick([`Order books are full: ${S.name} is booming.`, `Cheap ${w} sets off a building boom.`, 'Cranes on every corner: business has never been better.'])
+    );
+  else if (S.mood < 0)
+    say(
+      pick([
+        `Banks call in their loans, and ${S.name} slides into a slump.`,
+        `The price of ${w} collapses and orders dry up.`,
+        'Shops shut early as the slump bites.'
+      ])
+    );
+  else say(was > 0 ? 'The boom cools off.' : 'Business picks up again after the slump.');
 }
 function econ() {
   const E = S.e,
     p = S.pop,
-    n = S.cnt,
-    goods = (S.ij || 0) * 2.2 - p * 0.35,
+    n = S.cnt;
+  cycle();
+  tourism();
+  const goods = (S.ij || 0) * 2.2 - p * 0.35,
     food = localFood() - (p > 1000 ? p : 0),
     fuel = n[14] * 5000,
     tech = S.era >= 4 ? (S.cj || 0) * 0.12 : 0;
   const wEx = Math.max(0, goods) + Math.max(0, food) + tech,
-    wIm = Math.max(0, -goods) + Math.max(0, -food) + fuel,
-    cap = 1500 + S.hw.length * 12000 + (S.rail.length > 12 ? 25000 : 0) + S.ports.length * 90000 + S.airs.length * 8000,
-    f = Math.min(1, cap / (wEx + wIm + 1));
+    wIm = Math.max(0, -goods) + Math.max(0, -food) + fuel;
+  const cap =
+    (1500 + S.hw.length * 12000 + (S.rail.length > 12 ? 25000 : 0) + S.ports.length * 90000 * (knows('boxes') ? 1.3 : 1) + S.airs.length * 8000) *
+    (knows('sats') ? 1.15 : 1) *
+    (knows('telegraph') ? 1.05 : 1);
+  const f = Math.min(1, cap / (wEx + wIm + 1));
   E.ex = (wEx * f) | 0;
   E.im = (wIm * f) | 0;
-  E.cap = cap;
+  E.cap = cap | 0;
   E.f = f;
   E.fi = (Math.max(0, -food) * f) | 0;
   E.fu = fuel ? Math.max(0.5, f) : 1;
-  let marks = 0;
+  let marks = 0,
+    pub = 0;
   for (let k = 0; k < 37; k++) marks += n[k] || 0;
-  E.m = Math.min(150000 + p * 3, E.m + ((p * 0.12 + S.jobs * 0.08 + E.ex * 0.25 + marks * (S.airs.length ? 30 : 10)) | 0) - ((E.im * 0.25 + p * 0.04) | 0));
+  for (const s of SERV) pub += n[s.k];
+  /* the yearly accounts, in the order the report shows them */
+  E.bud = [
+    ['Household taxes', p * 0.15],
+    ['Business taxes', S.jobs * (law('lowtax') ? 0.07 : 0.08) * S.boom],
+    ['Exports', E.ex * 0.25],
+    ['Visitors', S.guests * 0.05 + marks * 10],
+    ['Imports', -E.im * 0.25],
+    ['Schools, health and safety', -pub * 45],
+    ['Upkeep of streets and works', -p * 0.03 - S.nr * 0.15],
+    ['Buses, trams and trains', -(S.fleet || 0) * 0.6]
+  ].map(([k, v]) => [k, Math.round(v)]);
+  if (law('income')) E.bud.push(['Citizens’ income', -Math.round(p * 0.02)]);
+  E.net = E.bud.reduce((t, l) => t + l[1], 0);
+  E.m = Math.min(150000 + p * 3, E.m + E.net);
 }

@@ -10,7 +10,9 @@ const LANDS = ['coast', 'valley', 'lakes', 'isles', 'fjords'],
 const OUTN = 'Port Maren|Kesselgate|New Averon|Solmouth|Tarn Hollow|Vantage Bay|Greyharbour|Ironmoor|Saltpans|Highmere|Quillport|Dunmarrow'.split('|'),
   SELLS = ['fuel', 'grain', 'timber', 'ore', 'machinery', 'cloth'],
   BUYS = ['manufactured goods', 'food', 'tools', 'electronics', 'ideas'];
-const ERA = ['', 'Settlement', 'Steam age', 'Electric age', 'Modern age', 'Space age', 'Future age', 'Stellar age'];
+const ERA = ['', 'Settlement', 'Steam age', 'Electric age', 'Modern age', 'Space age', 'Future age', 'Stellar age', 'Orbital age', 'Interstellar age'];
+/* population at which each era begins; a well-schooled city gets there a little sooner */
+const ERA_AT = [0, 800, 6000, 25000, 70000, 130000, 250000, 450000, 700000];
 const ALARM = {
   p: 'Brownouts in %d: %c is short of power.',
   w: 'Taps run dry in %d: water is short.',
@@ -46,10 +48,17 @@ const MARKS = [
   [150000, 7, 'A second museum opens.'],
   [200000, 3, 'Another big wheel turns by the water.'],
   [350000, 10, 'A second cathedral rises across the city.'],
-  [500000, 6, 'A second broadcast tower tops out.']
+  [500000, 6, 'A second broadcast tower tops out.'],
+  [18000, 63, 'The law courts open. The first case is about a hedge.'],
+  [55000, 62, 'A science park opens beside the ring road.'],
+  [95000, 71, 'A data centre hums into life.'],
+  [140000, 62, 'A second science park opens.'],
+  [280000, 62, 'A third science park opens.'],
+  [420000, 11, 'A second university opens its doors.'],
+  [600000, 17, 'A second glass gallery opens.'],
+  [650000, 62, 'A fourth science park opens.']
 ];
-const CIVIC = [0, 28, 29, 30, 31];
-const RURAL = [1, 8, 13, 14, 16, 27, 32, 45, 46, 47];
+const RURAL = [1, 8, 13, 14, 16, 27, 32, 45, 46, 47, 70];
 const MILE = [100, 500, 1000, 5000, 10000, 25000, 50000, 100000, 200000, 300000, 500000, 750000, 1000000];
 const NR = { 14: 5, 46: 5, 44: 4, 42: 4, 38: 4, 27: 5, 20: 3, 21: 3, 45: 2, 50: 2, 51: 2, 52: 1, 53: 1, 39: 2 },
   NOISY = new Set([14, 45, 46, 27]),

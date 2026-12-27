@@ -1,5 +1,8 @@
 /* Sprites for landmarks, utilities and other one-off buildings. */
+/* kinds from 60 up are described in kinds.js */
+const KIND = {};
 function mark(g, k) {
+  if (KIND[k]) return KIND[k].art(g, k);
   const c = g.c;
   if (k === 0) {
     shade(g, 0.2, 0.1, 0.8, 0.9, 24);
@@ -1116,26 +1119,45 @@ function mark(g, k) {
 const BIGK = new Set([38, 39, 42, 43, 56, 59]),
   GRASSY = new Set([1, 5, 8, 13, 16, 32, 40, 44, 47, 48, 58]);
 const HT = (t, l, k) =>
-  t === RES
-    ? [0, 40, 44, 62, 118, 190, 290][l]
-    : t === COM
-      ? [0, 40, 56, 92, 152, 262, 358][l]
-      : t === IND
-        ? 60
-        : t === MARK
-          ? [
-              70, 64, 90, 40, 40, 72, 200, 56, 84, 60, 86, 70, 62, 56, 52, 58, 66, 54, 50, 52, 12, 12, 12, 22, 34, 70, 36, 74, 46, 52, 44, 48, 62, 82, 44, 40,
-              56, 10, 66, 44, 44, 26, 20, 26, 14, 24, 66, 52, 10, 86, 50, 50, 30, 30, 26, 26, 92, 10, 24, 44
-            ][k]
-          : t === PARK
-            ? 32
-            : 28;
+  t === MARK && KIND[k]
+    ? KIND[k].h
+    : t === RES
+      ? [0, 40, 44, 62, 118, 190, 290][l]
+      : t === COM
+        ? [0, 40, 56, 92, 152, 262, 358][l]
+        : t === IND
+          ? 60
+          : t === MARK
+            ? [
+                70, 64, 90, 40, 40, 72, 200, 56, 84, 60, 86, 70, 62, 56, 52, 58, 66, 54, 50, 52, 12, 12, 12, 22, 34, 70, 36, 74, 46, 52, 44, 48, 62, 82, 44, 40,
+                56, 10, 66, 44, 44, 26, 20, 26, 14, 24, 66, 52, 10, 86, 50, 50, 30, 30, 26, 26, 92, 10, 24, 44
+              ][k]
+            : t === PARK
+              ? 32
+              : 28;
 function bspr(i, n, f) {
   const t = S.type[i],
     l = S.lvl[i],
     v = t === MARK ? S.vr[i] : S.vr[i] % (t === PARK ? 12 : t === FARM ? 40 : 18);
   if (t === MARK && v > 99) return null;
-  return sprite('b' + t + l + '_' + v, HT(t, l, v), n, drawB(t, l, v), f, t === MARK && BIGK.has(v) ? 144 : 72);
+  if (t < 3 && S.vr[i] > 17) {
+    const st = Math.min(5, (S.vr[i] / 18) | 0),
+      q = (v % 3) + 3 * (((v / 3) | 0) % 4);
+    return sprite('s' + st + t + l + '_' + q, HT(t, l, v) + 14, n, drawStyled(t, l, q, st), f);
+  }
+  const part = t === MARK && wip.size && wip.get(i);
+  if (part !== undefined && part !== false && part !== 0) {
+    const p = ((part * 8) | 0) / 8;
+    return sprite('w' + v + '_' + p, KIND[v].h + 12, n, g => site(g, v, p), f, KIND[v].size > 1 ? 48 * KIND[v].size + 48 : 72);
+  }
+  return sprite(
+    'b' + t + l + '_' + v,
+    HT(t, l, v),
+    n,
+    drawB(t, l, v),
+    f,
+    t !== MARK ? 72 : KIND[v] && KIND[v].size > 1 ? 48 * KIND[v].size + 48 : BIGK.has(v) ? 144 : 72
+  );
 }
 function tspr(k, n, f) {
   return sprite(

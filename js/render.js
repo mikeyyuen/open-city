@@ -33,7 +33,15 @@ const lerp3 = (a, b, t) => a.map((q, i) => q + (b[i] - q) * t);
 const view = { L: 0, R: 0, T: 0, B: 0, v0: 1, far: false, mist: '', vis: [], want: 1, t0: 0 };
 const see = (x, y, h) => x > view.L - 40 && x < view.R + 40 && y > view.T - 30 && y - h < view.B;
 const busy = b => performance.now() - view.t0 > b;
-const camera = () => X.setTransform(view.v0, 0, 0, view.v0, cv.width / 2 - cam.x * view.v0, cv.height / 2 - cam.y * view.v0);
+const camera = () =>
+  X.setTransform(
+    view.v0,
+    0,
+    0,
+    view.v0,
+    cv.width / 2 - cam.x * view.v0,
+    cv.height / 2 - (cam.y + (shake > 0 && !calm ? Math.sin(now / 24) * shake * 2 : 0)) * view.v0
+  );
 
 function render(ms) {
   const v = view;
@@ -65,23 +73,28 @@ function render(ms) {
   drawAir(ms);
   drawSelection();
   X.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (cam.z < 0.55) skyRing();
   drawLabels();
   overlay(ms);
   first = false;
   if (++frameN % 90 === 0) tidy(ms);
 }
 
+/* the outline of the whole map */
+function region() {
+  X.beginPath();
+  X.moveTo(0, 0);
+  X.lineTo(N * HW, N * HH);
+  X.lineTo(0, 2 * N * HH);
+  X.lineTo(-N * HW, N * HH);
+}
 /* ground layers, repainted within a time budget */
 function drawGround(ms) {
   const v = view;
   let made = 0;
   v.vis.length = 0;
   X.fillStyle = SEA;
-  X.beginPath();
-  X.moveTo(0, 0);
-  X.lineTo(N * HW, N * HH);
-  X.lineTo(0, 2 * N * HH);
-  X.lineTo(-N * HW, N * HH);
+  region();
   X.fill();
   for (const c of chunks) {
     if (c.X + CS * HW < v.L || c.X - CS * HW > v.R || c.Y + CS * 24 < v.T || c.Y - TOP > v.B) continue;
@@ -139,7 +152,9 @@ function drawLight() {
   X.setTransform(1, 0, 0, 1, 0, 0);
   X.globalCompositeOperation = 'multiply';
   X.fillStyle = `rgb(${lerp3(lerp3([255, 255, 255], [255, 196, 160], dusk * 0.75), [62, 76, 128], night).map(Math.round)})`;
-  X.fillRect(0, 0, cv.width, cv.height);
+  camera();
+  region();
+  X.fill();
   X.restore();
 }
 /* everything that moves at ground level, bucketed by depth so it can be drawn between buildings */
@@ -177,8 +192,8 @@ function collectMovers() {
   S.mags.forEach((L, k) => {
     const m = mgs[k],
       mt = S.mk[k];
-    if (m)
-      for (let j = 0; j < (mt ? 4 : 3); j++) {
+    if (m && mt !== 3)
+      for (let j = 0; j < (mt === 2 ? 2 : mt ? 4 : 3); j++) {
         const q = m.s - j * (mt ? 0.92 : 1.05) * m.v;
         if (q < 0 || q > L.length - 1) continue;
         const [a, b] = rp(L, q),
@@ -271,7 +286,8 @@ function drawNear(ms, movs) {
     d1 = clamp(Math.ceil((v.B + TOP) / HH) + 1, 0, 2 * N - 2),
     e0 = Math.floor(v.L / HW) - 2,
     e1 = Math.ceil(v.R / HW) + 2,
-    dark = night > 0.5;
+    dark = night > 0.5,
+    street = cam.z > 0.95;
   if (night > 0.05) {
     X.globalCompositeOperation = 'lighter';
     X.globalAlpha = night;
@@ -299,7 +315,10 @@ function drawNear(ms, movs) {
       const i = y * N + x,
         t = S.type[i];
       if (low && (!t || (t > 2 && t !== MARK) || (S.lvl[i] < 3 && t !== MARK)) && !hill[i]) continue;
-      if (!t && !hill[i] && (!forest[i] || S.cut[i]) && !magD[i] && !stn[i]) continue;
+      if (!t && !hill[i] && (!forest[i] || S.cut[i]) && !magD[i] && !stn[i]) {
+        if (street && S.road[i] && !water[i] && !low && sy > v.T - 40) drawList.push({ i, s, sx: 0, sy, t: -1 });
+        continue;
+      }
       const sx = e * HW,
         it = { i, s, sx, sy, t, D: null, n: null, grow: 0 };
       if (t && !hill[i]) {
@@ -331,6 +350,7 @@ function drawNear(ms, movs) {
 }
 function drawTile(it, ms, dark) {
   const { i, sx, sy, t } = it;
+  if (t < 0) return walkers(i, ms, dark);
   if (magD[i] || stn[i]) {
     const q = magSprite(i, dark);
     if (q) blit(q, sx, sy, 1);
@@ -460,6 +480,9 @@ function drawAir(ms) {
   X.globalAlpha = 1;
   effects(ms, see);
   if (night < 0.6) for (const b of balloons) balloon(b, ms);
+  deer(ms);
+  drawBirds(ms);
+  drawMeteor(0.016);
   if (plane) jet(plane.x, plane.y, 260, 0, 1);
 }
 function balloon(b, ms) {
@@ -535,7 +558,15 @@ function tidy(ms) {
           c.lay[j].c.width = 0;
           c.lay[j] = 0;
         }
-  if (sprites.size > 900) for (const k of sprites.keys()) if (!k.endsWith(season)) sprites.delete(k);
+  /* keep sprite memory bounded: the ones unseen for longest go first */
+  if (spritePx > 26e6) {
+    for (const [k, q] of [...sprites].sort((a, b) => a[1].seen - b[1].seen)) {
+      if (spritePx < 18e6 || frameN - q.seen < 90) break;
+      spritePx -= q.c.width * q.c.height;
+      q.c.width = 0;
+      sprites.delete(k);
+    }
+  }
 }
 
 /* ---------- the loop ---------- */
@@ -584,6 +615,7 @@ function frame(ms) {
     season = (season + 1) % 4;
     stale();
   }
+  shake = Math.max(0, shake - dt);
   setLight();
   movers(speed ? dt : 0);
   follow(dt);

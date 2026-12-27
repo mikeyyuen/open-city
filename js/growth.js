@@ -12,15 +12,15 @@ const nearest = (x, y) => {
   return [c, b];
 };
 /* vr holds a shape (0-2) and a palette (0-5); each district leans to its own palette */
-function look(x, y) {
+function look(x, y, l = 1) {
   const [c] = nearest(x, y),
     st = (c.x * 7 + c.y * 13) % 6;
-  return ((R() * 3) | 0) + 3 * (R() < 0.55 ? st : R() < 0.5 ? (st + 2) % 6 : (R() * 6) | 0);
+  return 18 * (keepOut(id(x, y)) ? (R() < 0.6 ? 1 : 0) : eraStyle(l)) + ((R() * 3) | 0) + 3 * (R() < 0.55 ? st : R() < 0.5 ? (st + 2) % 6 : (R() * 6) | 0);
 }
 function put(i, t, l) {
   S.type[i] = t;
   S.lvl[i] = l;
-  S.vr[i] = t < 4 ? look(i % N, (i / N) | 0) : (R() * 250) | 0;
+  S.vr[i] = t < 3 ? look(i % N, (i / N) | 0, l) : t < 4 ? look(i % N, (i / N) | 0) % 18 : (R() * 250) | 0;
   S.yr[i] = year();
   S.cut[i] = 1;
   bornT[i] = now;
@@ -71,15 +71,16 @@ function build() {
   const i = (R() * A) | 0,
     x = i % N,
     y = (i / N) | 0;
-  if (!landAt(x, y) || S.road[i]) return;
+  if (!landAt(x, y) || S.road[i] || belt[i] === 2) return;
   const t = S.type[i],
     v = val[i];
   if (!t || t === FARM) {
     if (nearRoad(x, y)) {
-      if (R() < (0.2 + v) * S.gr) {
-        if (v > 0.3 && R() < 0.05 && parks(x, y) < 2) put(i, PARK, 1);
+      if (R() < (0.2 + v) * S.gr * S.pace) {
+        if (belt[i] && t) return;
+        if (v > 0.3 && R() < (law('trees') ? 0.09 : 0.05) && parks(x, y) < (law('trees') ? 3 : 2)) put(i, PARK, 1);
         else if (v < 0.13 && !t && R() < 0.35 && (S.fd || 0) < S.pop * 0.75 + 2000) put(i, FARM, 1);
-        else if ((t !== FARM && v > 0.06) || v > 0.16) {
+        else if (!belt[i] && ((t !== FARM && v > 0.06) || v > 0.16)) {
           const k = choose(i);
           if (k) put(i, k, 1);
         }
@@ -111,7 +112,8 @@ function build() {
   }
   const need = [0, 0.3, 0.6, 0.9, 1.13, 1.27][L] + (hash(x, y, 12) < 0.3 ? 0.4 : hash(x, y, 13) * 0.12),
     gate = [0, 60, 450, 4000, 20000, 100000][L];
-  if (L < 6 && v + R() * 0.12 > need && S.pop > gate && avg >= L - 1.1 && R() < 0.3 * S.gr) {
+  if (L > 2 && keepOut(i)) return;
+  if (L < 6 && v + R() * 0.12 > need && S.pop > gate && avg >= L - 1.1 && R() < 0.3 * S.gr * S.pace) {
     let k = t;
     const w = choose(i);
     if (w && w !== IND && R() < 0.5) k = w;
@@ -178,6 +180,19 @@ function addCentre(x, y, w, v) {
   fields();
   say(v ? 'A road reaches the new village of ' + n + '.' : n + ' becomes a district.', x, y);
 }
+/* yearly figures for the charts, thinned out when they get long */
+function remember() {
+  const H = S.hh,
+    W = S.wel,
+    put1 = (k, v) => H[k].push(+v.toFixed(3));
+  S.hist.push(S.pop);
+  put1('happy', W.happy || 0.5);
+  put1('air', 1 - (W.poll || 0));
+  put1('edu', S.ppl.edu);
+  H.money.push(Math.round(S.e.m));
+  if (S.hist.length > 600) S.hist = S.hist.filter((_, i) => i % 2);
+  for (const k in H) if (H[k].length > 600) H[k] = H[k].filter((_, i) => i % 2);
+}
 function tick() {
   S.t++;
   const n = (A * Math.min(0.07, ((6 + S.ur * 0.55) * 1.4) / 4096)) | 0;
@@ -188,6 +203,7 @@ function tick() {
   fields(m * rw, Math.min(N, m * rw + rw));
   if (S.t % 6 === 0) {
     census();
+    progress();
     for (const m of MARKS)
       if (S.pop >= m[0] && !S.done.includes(m[0])) {
         S.done.push(m[0]);
@@ -201,11 +217,9 @@ function tick() {
       railway();
     }
     if (S.t % 60 === 0 && S.airs.length < 3 && S.pop > [20000, 150000, 450000][S.airs.length]) airport(S.airs.length ? 15 : 11);
-    {
-      const c = S.cen[(R() * S.cen.length) | 0],
-        n = (c.civ | 0) + (c === S.cen[0] ? 1 : 0);
-      if (n < CIVIC.length && S.t - c.t > 240 * (n + 1) && R() < 0.4 && civic(c, CIVIC[n])) c.civ = (c.civ | 0) + 1;
-    }
+    /* every district of any age has its own chapel */
+    const c = S.cen[(R() * S.cen.length) | 0];
+    if (!c.civ && c !== S.cen[0] && S.t - c.t > 240 && R() < 0.4 && civic(c, 0)) c.civ = 1;
     if (S.cen.length < 44 && S.pop > 420 * 1.5 ** Math.min(S.cen.length - 1, 13) * (1 + Math.max(0, S.cen.length - 14) * 0.35)) newCentre();
     else if (S.cen.length < 44 && S.t % 36 === 0 && S.pop > 3000 && S.hist.length > 15 && S.pop < S.hist[S.hist.length - 15] * 1.05) village() || newCentre();
     while (S.mile < MILE.length && S.pop >= MILE[S.mile]) {
@@ -215,9 +229,12 @@ function tick() {
     }
   }
   if (S.t % 12 === 0) {
+    people();
     econ();
+    research();
+    politics();
     council();
-    S.hist.push(S.pop);
-    if (S.hist.length > 600) S.hist = S.hist.filter((_, i) => i % 2);
+    disasters();
+    remember();
   }
 }

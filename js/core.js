@@ -1,4 +1,6 @@
 /* Shared helpers, constants and world state. Loaded first: everything after it can use these names. */
+/* report tabs that live beside the thing they report on; report.js collects them */
+const TABS_LATER = {};
 const $ = i => document.getElementById(i);
 /* ---------- world ---------- */
 const N = 320,

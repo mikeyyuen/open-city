@@ -10,7 +10,7 @@ function defaults() {
   S.wires ??= [];
   S.fill ??= [];
   S.era ??= 1;
-  S.cnt ??= new Array(64).fill(0);
+  S.cnt ??= new Array(100).fill(0);
   S.farms ??= 0;
   S.gr ??= 1;
   S.ur ??= 0;
@@ -24,6 +24,33 @@ function defaults() {
     if (!S.out.some(o => o.sea)) S.out[0].sea = true;
   }
   for (const c of S.cen) c.civ ??= 0;
+  S.belt ??= new Uint8Array(A);
+  belt = S.belt;
+  S.won ??= [];
+  S.res ??= [];
+  S.wood ??= [];
+  S.guests ??= 0;
+  S.pace ??= 1;
+  /* added in version 5 of the save format */
+  S.wel ??= {};
+  S.ppl ??= {
+    n: 0,
+    kid: 0,
+    old: 0,
+    edu: clamp(0.15 + S.era * 0.08, 0, 0.7),
+    hea: clamp(0.25 + S.era * 0.07, 0, 0.7),
+    life: 48,
+    born: 0,
+    died: 0,
+    moved: 0,
+    inn: 0
+  };
+  S.jobless ??= 0.05;
+  S.boom ??= 1;
+  S.tech ??= TECH.filter(t => t[1] < S.era).map(t => t[0]);
+  S.rp ??= 0;
+  S.pol ??= { party: '', mayor: '', appr: 0.55, laws: {}, past: [], terms: 0, votes: [] };
+  S.hh ??= { happy: [], air: [], money: [], edu: [] };
 }
 function blank(sd, land, old) {
   seed = sd;
@@ -61,6 +88,14 @@ function blank(sd, land, old) {
   nu = new Uint8Array(A);
   stn = new Uint8Array(A);
   roads = [];
+  wip.clear();
+  traffic.fill(0);
+  flow.fill(0);
+  flowAt = 0;
+  tramD.fill(0);
+  cell.poll.fill(0);
+  cell.transit.fill(0);
+  cell.traffic.fill(0);
   defaults();
 }
 function say(t, x, y) {

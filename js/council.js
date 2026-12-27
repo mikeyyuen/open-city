@@ -5,7 +5,7 @@ function council() {
     sv = S.sv,
     n = S.cnt,
     p = S.pop,
-    er = [0, 800, 6000, 25000, 70000, 130000, 250000].filter(v => p >= v).length,
+    er = Math.max(S.era, ERA_AT.filter(v => p >= v * (1.12 - 0.3 * S.ppl.edu)).length),
     loc = q => [(q - 1) % N, ((q - 1) / N) | 0];
   if (er > S.era) {
     S.era = er;
@@ -75,7 +75,7 @@ function council() {
       S.farms < A * 0.12
     ) {
       const q = mk(400, farmland, '');
-      if (q && R() < 0.3) say('New fields are ploughed near ' + nearest(...loc(q))[0].n + '.', ...loc(q));
+      if (q && R() < 0.07) say('New fields are ploughed near ' + nearest(...loc(q))[0].n + '.', ...loc(q));
     }
   }
   if (S.farms > 300 * (n[47] + 1) && n[47] < 14) mk(800, () => landmark(47), n[47] ? '' : 'A grain elevator goes up beside the fields.');
@@ -117,5 +117,11 @@ function council() {
     ].filter(Boolean)[k - 1];
     if (tg && mk(60000, () => maglev(tg[0], tg[1]), '')) say('A maglev line glides from ' + c0.n + ' to ' + tg[2] + '.', tg[0], tg[1]);
   }
+  publicServices(mk);
+  transit(mk);
+  towns(mk);
+  wonders();
+  if (er >= 5 && knows('storage') && n[70] < 1 + p / 90000 && n[37] + n[8] > 8)
+    mk(6000, () => landmark(70), n[70] ? '' : 'A battery store opens, to keep the lights on when the wind drops.');
   planning();
 }

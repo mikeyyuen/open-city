@@ -125,7 +125,11 @@ function happen(dt) {
       if (q.t > 7 && !q.go) {
         q.go = 1;
         if (rnd() < 0.3)
-          say(q.big ? 'A starliner thunders off the pad, bound for orbit.' : 'Lift-off: a rocket climbs away from the launch pad.', q.i % N, (q.i / N) | 0);
+          say(
+            q.star ? '' : q.big ? 'A starliner thunders off the pad, bound for orbit.' : 'Lift-off: a rocket climbs away from the launch pad.',
+            q.i % N,
+            (q.i / N) | 0
+          );
       }
       if (q.z > 1900) {
         if (S.lz != null && S.type[S.lz] === MARK && !rockets.some(o => o.land)) {

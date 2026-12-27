@@ -1,8 +1,9 @@
 /* Saving, loading, migration and starting up. */
 /* ---------- saving ---------- */
-const KEY = 'growing-city-4',
-  OLD = ['growing-city-3', 'growing-city-2', 'growing-city-1'],
-  ARR = ['road', 'type', 'lvl', 'vr', 'cut'];
+const KEY = 'growing-city-5',
+  BAD = 'growing-city-unreadable',
+  OLD = ['growing-city-4', 'growing-city-3', 'growing-city-2', 'growing-city-1'],
+  ARR = ['road', 'type', 'lvl', 'vr', 'cut', 'belt'];
 const enc = a => {
   let s = '';
   for (let i = 0; i < a.length; i++) {
@@ -54,6 +55,7 @@ function upgrade(d) {
     K = i => id((i % M) + O, ((i / M) | 0) + O);
   blank(d.seed, M === 64 ? 'coast' : d.land, M === 64 || d.old);
   for (const k of ARR) {
+    if (!d[k]) continue;
     const a = dec(d[k], d.z);
     for (let i = 0; i < a.length; i++) S[k][K(i)] = a[i];
   }
@@ -115,7 +117,7 @@ function start(d, sd, land) {
       if (!upgrade(d)) {
         blank(d.seed, d.land, d.old);
         const o = { ...d };
-        for (const k of ARR) o[k] = dec(d[k], d.z);
+        for (const k of ARR) if (d[k]) o[k] = dec(d[k], d.z);
         const a = dec(d.y0, d.z),
           b = dec(d.y1, d.z);
         o.yr = Uint16Array.from(a, (v, i) => v | (b[i] << 8));
@@ -128,6 +130,7 @@ function start(d, sd, land) {
           water[i] = 0;
           sand[i] = 0;
         }
+        for (let k = 0; k < (S.wood || []).length; k += 2) forest[S.wood[k]] = S.wood[k + 1];
         depths();
         for (const i of S.rail) {
           rail[i] = 1;
@@ -141,15 +144,25 @@ function start(d, sd, land) {
       mesh();
       zoneBuild();
       magBuild();
+      wipBuild();
       nuisance();
       season = d.season | 0;
       clock = d.clock || 0.3;
       sky = d.sky | 0;
       fields();
       census();
+      /* traffic is not saved: let every district take its turn */
+      for (let k = 0; k <= S.cen.length; k++) commute();
+      cellsUpdate();
       newsQ = S.log.length ? S.log[S.log.length - 1][1] : '';
       ok = true;
-    } catch {}
+    } catch (e) {
+      /* start afresh, but keep the save that could not be read */
+      console.warn('This saved city could not be read.', e);
+      try {
+        localStorage.setItem(BAD, JSON.stringify(d));
+      } catch {}
+    }
   if (!ok) {
     blank(sd || (1 + Math.random() * 1e6) | 0, land);
     found();
@@ -160,6 +173,10 @@ function start(d, sd, land) {
   }
   bornT.fill(-1e9);
   sprites.clear();
+  spritePx = 0;
+  flocks = [];
+  meteor = null;
+  shake = 0;
   waves = null;
   newChunks();
   first = true;

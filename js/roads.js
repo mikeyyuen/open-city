@@ -179,7 +179,7 @@ function railway() {
 function okRoad(x, y, d) {
   if (!buildable(x, y)) return false;
   const i = id(x, y);
-  if (hill[i] || rail[i] || S.type[i] === MARK || (S.type[i] === PARK && R() < 0.7) || (S.type[i] && S.type[i] < 4 && S.lvl[i] > 1)) return false;
+  if (belt[i] || hill[i] || rail[i] || S.type[i] === MARK || (S.type[i] === PARK && R() < 0.7) || (S.type[i] && S.type[i] < 4 && S.lvl[i] > 1)) return false;
   const [dx, dy] = DIR[d];
   for (const s of [1, -1]) {
     const lx = -dy * s,
