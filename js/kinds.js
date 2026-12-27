@@ -128,42 +128,6 @@ kind(66, {
     }
   }
 });
-kind(68, {
-  n: 'Memorial garden',
-  h: 34,
-  note: 'Remembers those lost in a disaster.',
-  grassy: true,
-  art(g) {
-    pad(g, 0.05, 0.05, 0.95, 0.95, g.w ? '#e4eeee' : '#7fb865');
-    pad(g, 0.44, 0.05, 0.56, 0.95, '#e6dcc4');
-    pad(g, 0.05, 0.44, 0.95, 0.56, '#e6dcc4');
-    cyl(g, 0.5, 0.5, 0.18, 0, 2, '#efe6d2');
-    box(g, 0.45, 0.45, 0.55, 0.55, 2, 20, '#4a4f57');
-    for (const [a, b] of [
-      [0.22, 0.22],
-      [0.78, 0.22],
-      [0.22, 0.78],
-      [0.78, 0.78]
-    ])
-      tree(g, a, b, 0, 0.62);
-  }
-});
-kind(69, {
-  n: 'Ruins',
-  h: 26,
-  note: 'Waiting to be cleared and built again.',
-  art(g) {
-    pad(g, 0, 0, 1, 1, g.w ? '#c9cdcd' : '#a39a88');
-    for (let j = 0; j < 9; j++) {
-      const u = 0.06 + g.r() * 0.7,
-        v = 0.06 + g.r() * 0.7,
-        s = 0.08 + g.r() * 0.16;
-      box(g, u, v, u + s, v + s, 0, 1.5 + g.r() * 5, ['#8d867a', '#b0725c', '#6f6a62', '#c4b9a4'][(g.r() * 4) | 0]);
-    }
-    box(g, 0.08, 0.08, 0.5, 0.14, 0, 13, '#b0725c');
-    box(g, 0.08, 0.14, 0.14, 0.44, 0, 9, '#b0725c');
-  }
-});
 kind(70, {
   n: 'Battery store',
   h: 28,

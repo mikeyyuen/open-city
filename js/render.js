@@ -33,15 +33,7 @@ const lerp3 = (a, b, t) => a.map((q, i) => q + (b[i] - q) * t);
 const view = { L: 0, R: 0, T: 0, B: 0, v0: 1, far: false, mist: '', vis: [], want: 1, t0: 0 };
 const see = (x, y, h) => x > view.L - 40 && x < view.R + 40 && y > view.T - 30 && y - h < view.B;
 const busy = b => performance.now() - view.t0 > b;
-const camera = () =>
-  X.setTransform(
-    view.v0,
-    0,
-    0,
-    view.v0,
-    cv.width / 2 - cam.x * view.v0,
-    cv.height / 2 - (cam.y + (shake > 0 && !calm ? Math.sin(now / 24) * shake * 2 : 0)) * view.v0
-  );
+const camera = () => X.setTransform(view.v0, 0, 0, view.v0, cv.width / 2 - cam.x * view.v0, cv.height / 2 - cam.y * view.v0);
 
 function render(ms) {
   const v = view;
@@ -483,7 +475,6 @@ function drawAir(ms) {
   if (night < 0.6) for (const b of balloons) balloon(b, ms);
   deer(ms);
   drawBirds(ms);
-  drawMeteor(0.016);
   if (plane) jet(plane.x, plane.y, 260, 0, 1);
 }
 function balloon(b, ms) {
@@ -619,7 +610,6 @@ function frame(ms) {
     season = (season + 1) % 4;
     stale();
   }
-  shake = Math.max(0, shake - dt);
   setLight();
   movers(speed ? dt : 0);
   follow(dt);

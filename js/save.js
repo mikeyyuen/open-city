@@ -90,6 +90,22 @@ function upgrade(d) {
   say('The map has doubled, and the city now runs its own power, water, farms and trade.');
   return true;
 }
+/* Cities saved while the game still had fires, floods and the like: empty the ruined plots so they are built on
+   again, turn memorial gardens into flower gardens, and drop what was only kept for them. */
+const OLD_NEWS =
+  /^(Fire breaks out|The Great Fire of|A fire in .* destroys|An earthquake|Fever spreads|A new strain of flu|An explosion rips|Meltwater floods|A meteor (comes|misses)|A memorial garden opens)/;
+function tidyOld() {
+  for (let i = 0; i < A; i++) {
+    if (S.type[i] !== MARK) continue;
+    if (S.vr[i] === 69) S.type[i] = S.lvl[i] = 0;
+    else if (S.vr[i] === 68) {
+      S.type[i] = PARK;
+      S.vr[i] = 5;
+    }
+  }
+  S.log = S.log.filter(l => !OLD_NEWS.test(l[1]));
+  for (const k of ['sick', 'grief', 'calm', 'mourn']) delete S[k];
+}
 function start(d, sd, land) {
   booting = true;
   cars = [];
@@ -98,7 +114,6 @@ function start(d, sd, land) {
   sparks = [];
   balloons = [];
   plane = train = null;
-  fires = [];
   whales = [];
   fests = [];
   ufo = null;
@@ -141,6 +156,7 @@ function start(d, sd, land) {
       for (let i = 0; i < A; i++) if (S.road[i]) roads.push(i);
       for (const i of roads) hill[i] = 0;
       defaults();
+      tidyOld();
       mesh();
       zoneBuild();
       magBuild();
@@ -176,8 +192,6 @@ function start(d, sd, land) {
   spritePx = 0;
   flocks = [];
   boatsF = [];
-  meteor = null;
-  shake = 0;
   waves = null;
   newChunks();
   first = true;

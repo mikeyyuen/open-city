@@ -6,9 +6,8 @@ function people() {
   if (!pop) return;
   if (!P.n) Object.assign(P, { n: pop, kid: pop * 0.24, old: pop * 0.1 });
   const grown = Math.max(0, P.n - P.kid - P.old);
-  const born = grown * (0.034 + 0.014 * (W.happy || 0.5)) * (S.era > 4 ? 0.8 : 1),
-    ill = S.sick || 0;
-  const died = P.old * (0.085 - 0.045 * P.hea) + P.kid * 0.004 * (1.4 - P.hea) + P.n * ill * 0.02;
+  const born = grown * (0.034 + 0.014 * (W.happy || 0.5)) * (S.era > 4 ? 0.8 : 1);
+  const died = P.old * (0.085 - 0.045 * P.hea) + P.kid * 0.004 * (1.4 - P.hea);
   const up = P.kid / 18,
     out = grown / 46;
   P.kid += born - up;
@@ -65,7 +64,6 @@ function people() {
     posts = S.jobs * 0.62 + sites.reduce((n, l) => n + l.length, 0) * 14;
   S.jobless += (clamp(0.03 + ((hands - posts) / hands) * 0.35, 0.02, 0.24) - S.jobless) * 0.35;
   P.inn = Math.max(0, Math.round(Math.min(posts - hands, S.e.cap)));
-  S.grief = Math.max(0, (S.grief || 0) - 0.02);
 }
 const FAM =
   'Archer Bell Carver Dyer Ellis Fenn Garland Harper Iveson Joyner Kettle Lomax Marsh Nash Okoro Patel Quill Rowe Singh Tranter Underhill Vance Walsh Yates Adeyemi Khan Novak Silva Rossi Chen Haddad Kowalski'.split(

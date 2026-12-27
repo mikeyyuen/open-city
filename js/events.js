@@ -1,7 +1,6 @@
 /* Passing events and their effects. */
 /* ---------- events ---------- */
-let fires = [],
-  whales = [],
+let whales = [],
   fests = [],
   stars = 0,
   ufo = null,
@@ -30,24 +29,19 @@ function happening(r = rnd()) {
   const c = S.cen[(rnd() * S.cen.length) | 0],
     at = i => [i % N, (i / N) | 0];
   if (r < 0.2) {
-    const i = sample(i => S.type[i] && S.type[i] < 4 && S.lvl[i] < 5 && val[i] > 0.2);
-    if (i < 0) return;
-    fires.push({ i, t: 16, h: HT(S.type[i], S.lvl[i], 0) * 0.55 });
-    say('Fire breaks out at a ' + NAMES[S.type[i]][S.lvl[i]][S.vr[i] % 3].toLowerCase() + ' in ' + district(...at(i)) + '.', ...at(i));
-  } else if (r < 0.36) {
     fests.push({ x: c.x, y: c.y, t: 12 });
     say('Fireworks over ' + c.n + ' for the ' + FEST[(rnd() * 6) | 0] + '.', c.x, c.y);
-  } else if (r < 0.5) {
+  } else if (r < 0.375) {
     if (S.era < 4) return;
     for (let k = 0; k < 5; k++)
       flyers.push({ x: c.x - 46 - Math.abs(k - 2) * 1.6, y: c.y + (k - 2) * 1.5, tx: c.x + 60, ty: c.y + (k - 2) * 1.5, k: 3, z: 210, v: 15, c: k });
     say('A display team streaks over ' + c.n + '.', c.x, c.y);
-  } else if (r < 0.62) {
+  } else if (r < 0.525) {
     const i = sample(i => wd[i] > 4 && !S.road[i] && !rail[i] && nearest(...at(i))[1] < 40);
     if (i < 0) return;
     whales.push({ x: (i % N) + 0.5, y: ((i / N) | 0) + 0.5, t: 14 });
     say('A whale surfaces off ' + district(...at(i)) + '.', ...at(i));
-  } else if (r < 0.74) {
+  } else if (r < 0.675) {
     const i = sample(i => wd[i] > 3 && !S.road[i] && nearest(...at(i))[1] < 30);
     if (i < 0) return;
     let n = 0;
@@ -60,12 +54,12 @@ function happening(r = rnd()) {
       }
     }
     say('Sails fill the water for the ' + district(...at(i)) + ' regatta.', ...at(i));
-  } else if (r < 0.86) {
+  } else if (r < 0.825) {
     for (let k = 0; k < 12; k++)
       balloons.push({ x: c.x - 18 + rnd() * 14, y: c.y - 8 + rnd() * 16, z: 40 + rnd() * 200, c: (rnd() * 6) | 0, v: 0.5 + rnd() * 0.5 });
     say('Balloons rise over ' + c.n + ' for the fiesta.', c.x, c.y);
   } else if (night < 0.6) return;
-  else if (r < 0.94) {
+  else if (r < 0.925) {
     stars = 9;
     say('Shooting stars cross the sky over ' + S.name + '.');
   } else {
@@ -80,18 +74,6 @@ function happen(dt) {
     evT = 22 + rnd() * 26;
     happening();
   }
-  for (const f of fires) {
-    f.t -= dt;
-    if (rnd() < dt * 10 && puffs.length < 240) {
-      const [x, y] = scr((f.i % N) + 0.5, ((f.i / N) | 0) + 0.5);
-      puffs.push({ x: x + rnd() * 14 - 7, y: y - f.h, l: 1.4, d: 1 });
-    }
-    if (f.t <= 0 && S.type[f.i]) {
-      S.type[f.i] = S.lvl[f.i] = 0;
-      dirty(f.i % N, (f.i / N) | 0, 0);
-    }
-  }
-  fires = fires.filter(f => f.t > 0 && S.type[f.i]);
   for (const w of whales) w.t -= dt;
   whales = whales.filter(w => w.t > 0);
   for (const f of fests) {
@@ -140,27 +122,6 @@ function happen(dt) {
   rockets = rockets.filter(q => !q.dead);
 }
 function effects(ms, see) {
-  for (const f of fires) {
-    const [x, y] = scr((f.i % N) + 0.5, ((f.i / N) | 0) + 0.5);
-    if (!see(x, y, 300)) continue;
-    if (night > 0.2) {
-      X.globalAlpha = night;
-      X.drawImage(glow, x - 50, y - f.h - 30, 100, 60 + f.h);
-      X.globalAlpha = 1;
-    }
-    for (let j = 0; j < 6; j++) {
-      const a = ms / 110 + j * 2.1 + f.i,
-        fx = x + Math.sin(j * 2.4 + f.i) * 11,
-        fy = y - f.h * (0.2 + (0.8 * ((j * 37) % 6)) / 6),
-        s = 5 + 3 * Math.sin(a) + (j % 2) * 2;
-      X.fillStyle = j % 2 ? '#ffd21f' : '#ff6a1a';
-      X.beginPath();
-      X.moveTo(fx - s * 0.6, fy);
-      X.quadraticCurveTo(fx - s * 0.2, fy - s * 1.2, fx + Math.sin(a * 1.3) * 2, fy - s * 2.2);
-      X.quadraticCurveTo(fx + s * 0.5, fy - s, fx + s * 0.6, fy);
-      X.fill();
-    }
-  }
   for (const w of whales) {
     const [x, y] = scr(w.x, w.y);
     if (!see(x, y, 20)) continue;

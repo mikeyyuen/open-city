@@ -102,7 +102,7 @@ function blank(sd, land, old) {
 }
 /* everyday items make room for the ones worth remembering when the timeline gets long */
 const MINOR =
-  /primary school|police station|fire station|becomes a district|new village|term for|fields|slump|boom|picks up|waterworks|railway station|metro line|trams start|elevated railway|industrial estate|moves out|is listed|waste|ferry|strike|tariff|trade|landfill/i;
+  /primary school|police station|becomes a district|new village|term for|fields|slump|boom|picks up|waterworks|railway station|metro line|trams start|elevated railway|industrial estate|moves out|is listed|waste|ferry|strike|tariff|trade|landfill/i;
 const MAJOR = /enters the|people\.$|founded as|first|planning act|railway arrives|starship|Mars|Moon/;
 function say(t, x, y) {
   S.log.push(x == null ? [year(), t] : [year(), t, x, y]);

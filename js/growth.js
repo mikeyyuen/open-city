@@ -237,7 +237,6 @@ function tick() {
     research();
     politics();
     council();
-    disasters();
     remember();
   }
 }

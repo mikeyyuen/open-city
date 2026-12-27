@@ -7,14 +7,13 @@ A self-running isometric city builder. You don't place anything: the city founds
 ## What it does
 
 - **Grows by itself** on a 320 x 320 tile map: districts, streets, boulevards, railways, farms, ports, airports, a spaceport and planned new towns
-- **Simulates its people**: ages, births, schooling, health, work, crime, pollution and happiness, neighbourhood by neighbourhood. The council builds schools, hospitals, police and fire stations where they are needed most
+- **Simulates its people**: ages, births, schooling, health, work, crime, pollution and happiness, neighbourhood by neighbourhood. The council builds schools, hospitals, libraries and police stations where they are needed most
 - **Runs on services and money**: power, water, sewers, rubbish, food, taxes, trade with six cities off the map, visitors, booms and slumps
 - **Has politics**: elections every five years, six parties, and laws that change how the city grows, from a clean air act to a green belt
 - **Gets about**: commuters fill the streets, busy ones are widened, and trams, metro, elevated railways and maglev lines follow
 - **Plans itself**: industrial estates behind tree belts, nature reserves, a conservation area, listed old works
 - **Shows its age**: nine eras from Settlement to Interstellar, with Victorian, art deco, modernist, high-tech and green buildings from the years they went up in
 - **Builds great works** over many years, from an exhibition palace to a ring around the world
-- **Has bad days**: rare fires, floods, earthquakes and worse, followed by rebuilding
 - **Nine kinds of map**: coast, river valley, lakes, islands, fjords, strait, delta, crater and desert
 - Seasons, day and night, ships, trains, aircraft, rockets, and people on the pavements when you look closely
 - Saves to your browser's local storage, so the city is still there when you come back

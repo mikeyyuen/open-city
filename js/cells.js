@@ -2,7 +2,7 @@
    services and happiness all live here, are rebuilt at every census, and are never saved. */
 const CN = N / 8,
   CC = CN * CN;
-const CELL = 'pop jobs ind green built land poll crime happy school second health police fire culture park traffic transit'.split(' ');
+const CELL = 'pop jobs ind green built land poll crime happy school second health police culture park traffic transit'.split(' ');
 const cell = Object.fromEntries(CELL.map(k => [k, new Float32Array(CC)]));
 const cellOf = i => ((i / N) >> 3) * CN + ((i % N) >> 3);
 /* tiles of every landmark kind that is finished and in use */
@@ -13,7 +13,6 @@ const wip = new Map();
 /* what each public service covers: tile kinds, people per building, reach in cells, population it starts at, cost */
 const SERV = [
   { id: 'school', k: 28, cap: 8000, r: 1.7, from: 350, cost: 300, name: 'Primary schools', one: 'primary school' },
-  { id: 'fire', k: 29, cap: 20000, r: 2.4, from: 900, cost: 500, name: 'Fire stations', one: 'fire station' },
   { id: 'police', k: 60, cap: 20000, r: 2.4, from: 1500, cost: 500, name: 'Police stations', one: 'police station' },
   { id: 'health', k: 31, cap: 25000, r: 2.8, from: 2500, cost: 1200, name: 'Hospitals', one: 'hospital' },
   { id: 'second', k: 61, cap: 30000, r: 3.2, from: 4000, cost: 900, name: 'Secondary schools', one: 'secondary school' },
@@ -99,8 +98,7 @@ function cellsUpdate() {
             0.14 * Math.min(1, c.traffic[k] / 3) +
             0.12 * S.gr +
             (law('hours') ? 0.04 : 0) +
-            (law('income') ? 0.04 : 0) -
-            (S.grief || 0),
+            (law('income') ? 0.04 : 0),
           0,
           1
         )
