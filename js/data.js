@@ -5,8 +5,18 @@ const DST =
   'Old Quay|Northgate|Lantern Hill|Millfield|The Shambles|Saltmarsh|Cutlers Row|Rookery|Eastside|Gasworks|Orchard End|Foundry|Harbourside|Bell Lane|Kiln Park|Tanners Yard|Beacon Heath|Weavers Cross|Fox Hollow|Long Acre|Coopers Green|Swan Reach|Priory Fields|Market Cross|Chandlers|Westering|Glasshouse|Hopyard|Ropewalk|Larkrise|Stonebreak|Nettlebed|High Folly|Pump Street|Quarry Bank|Moonrakers|Saffron Hill|Tolbooth|Candlewick|Herons Rest|Marsh Gate|Paper Mill|Sugar Wharf|Nine Elms|Ravens Court|Tinkers Field|Low Water|Bakers Yard'.split(
     '|'
   );
-const LANDS = ['coast', 'valley', 'lakes', 'isles', 'fjords'],
-  LW = { coast: 'a stretch of coast', valley: 'a river valley', lakes: 'lake country', isles: 'a scatter of islands', fjords: 'fjord country' };
+const LANDS = ['coast', 'valley', 'lakes', 'isles', 'fjords', 'strait', 'delta', 'crater', 'desert'],
+  LW = {
+    coast: 'a stretch of coast',
+    valley: 'a river valley',
+    lakes: 'lake country',
+    isles: 'a scatter of islands',
+    fjords: 'fjord country',
+    strait: 'the banks of a strait',
+    delta: 'a river delta',
+    crater: 'the bowl of an old crater',
+    desert: 'the desert, beside a great river'
+  };
 const OUTN = 'Port Maren|Kesselgate|New Averon|Solmouth|Tarn Hollow|Vantage Bay|Greyharbour|Ironmoor|Saltpans|Highmere|Quillport|Dunmarrow'.split('|'),
   SELLS = ['fuel', 'grain', 'timber', 'ore', 'machinery', 'cloth'],
   BUYS = ['manufactured goods', 'food', 'tools', 'electronics', 'ideas'];

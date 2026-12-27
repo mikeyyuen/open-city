@@ -28,6 +28,8 @@ function defaults() {
   belt = S.belt;
   S.won ??= [];
   S.res ??= [];
+  S.ferry ??= [];
+  S.deal ??= 1;
   S.wood ??= [];
   S.guests ??= 0;
   S.pace ??= 1;
@@ -98,9 +100,15 @@ function blank(sd, land, old) {
   cell.traffic.fill(0);
   defaults();
 }
+/* everyday items make room for the ones worth remembering when the timeline gets long */
+const MINOR =
+  /primary school|police station|fire station|becomes a district|new village|term for|fields|slump|boom|picks up|waterworks|railway station|metro line|trams start|elevated railway|industrial estate|moves out|is listed|waste|ferry|strike|tariff|trade|landfill/i;
 function say(t, x, y) {
   S.log.push(x == null ? [year(), t] : [year(), t, x, y]);
-  if (S.log.length > 200) S.log.splice(1, 1);
+  if (S.log.length > 260) {
+    const k = S.log.findIndex((l, i) => i && i < 200 && MINOR.test(l[1]));
+    S.log.splice(k > 0 ? k : 1, 1);
+  }
   news(t, x, y);
   if (x != null && !booting) poi = { x, y, t: now };
 }

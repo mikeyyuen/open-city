@@ -27,7 +27,7 @@ function magBuild() {
     S.fleet += n * [14, 8, 5, 16][k];
     for (let j = 0; j < n; j++) {
       const a = L[j];
-      if (gap ? j % gap === 0 || j === n - 1 : j === 0 || j === n - 1) {
+      if ((gap ? j % gap === 0 || j === n - 1 : j === 0 || j === n - 1) && !(k > 1 && water[a])) {
         if (k) stn[a] |= [0, 1, 2, 4][k];
         stops.push([a, k]);
       }
@@ -55,7 +55,7 @@ function reach() {
       }
   };
   for (const [i, k] of stops) add(i, LINE[k][4], LINE[k][5]);
-  for (let i = 0; i < A; i++) if (S.type[i] === MARK && (S.vr[i] === 9 || S.vr[i] === 66)) add(i, 1.4, 0.9);
+  for (let i = 0; i < A; i++) if (S.type[i] === MARK && (S.vr[i] === 9 || S.vr[i] === 66 || S.vr[i] === 67)) add(i, 1.4, 0.9);
 }
 
 /* Commuting. At each census one district takes a turn: a breadth-first search spreads out from it along the
@@ -286,6 +286,10 @@ TABS_LATER.Travel = () => {
       ['Airports', S.airs.length],
       ['Container ports', S.ports.length]
     ]) +
+    (S.ferry.length
+      ? h3('Ferries') +
+        `<ul class="plain">${S.ferry.map(L => `<li>${esc(district(L[0] % N, (L[0] / N) | 0))} to ${esc(district(L[L.length - 1] % N, (L[L.length - 1] / N) | 0))}, ${L.length} tiles</li>`).join('')}</ul>`
+      : '') +
     h3('Lines') +
     (S.mags.length
       ? `<ul class="plain">${S.mags

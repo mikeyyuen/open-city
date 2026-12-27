@@ -201,7 +201,8 @@ function newTown() {
       put(id(u, v), PARK, 1);
       S.vr[id(u, v)] = g;
     }
-  const n = pick(PRE) + pick(SUF);
+  let n = pick(PRE) + pick(SUF);
+  while (n === S.name || S.cen.some(c => c.n === n)) n = pick(PRE) + pick(SUF);
   S.cen.push({ x, y, w: 0.62, t: S.t, n, civ: 0, plan: kind });
   fields();
   say(`${n} is founded as a new town, laid out as ${SHAPE[kind]}.`, x, y);

@@ -21,6 +21,9 @@ const RES = 1,
   PARK = 4,
   FARM = 5,
   MARK = 6;
+/* a desert region keeps its sand and palms all year */
+let dry = false;
+const snowy = () => season === 3 && !dry;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 let seed,
   rs,

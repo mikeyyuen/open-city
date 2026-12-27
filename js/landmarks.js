@@ -1192,8 +1192,8 @@ function drawHill(c, i, n) {
     d = hv[(y + 1) * M + x + 1],
     e = hv[(y + 1) * M + x],
     g = { c, ox: (x - y) * HW, oy: (x + y) * HH, n },
-    low = ['#8fbf62', '#7fb055', '#b09a52', '#e8f0f0'][season],
-    sn = season === 3 ? 16 : 46;
+    low = dry ? '#d2a066' : ['#8fbf62', '#7fb055', '#b09a52', '#e8f0f0'][season],
+    sn = dry ? 1e3 : snowy() ? 16 : 46;
   const tri = (p, gx, gy) => {
     const z = (p[0][2] + p[1][2] + p[2][2]) / 3 + (hash(x, y, (p[0][2] * 3) | 0) - 0.5) * 8,
       col = z > sn ? '#f4f9fd' : z > 20 ? '#8f9088' : z > 12 ? mix(low, '#8f9088', 0.5) : low;

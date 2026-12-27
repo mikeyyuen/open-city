@@ -230,6 +230,7 @@ function tick() {
   }
   if (S.t % 12 === 0) {
     people();
+    abroad();
     econ();
     research();
     politics();

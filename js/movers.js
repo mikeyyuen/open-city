@@ -84,6 +84,7 @@ function traffic2(dt) {
 }
 function movers(dt) {
   traffic2(dt);
+  if (!calm) ferryStep(dt);
   wildlife(dt);
   if (!calm && boats.length < Math.min(40, 6 + S.cen.length * 2))
     for (let k = 0; k < 20; k++) {
@@ -274,7 +275,7 @@ function rps(L, s) {
 function docked(s, P) {
   const o = S.out.filter(p => p.sea),
     p = o[(rnd() * o.length) | 0] || S.out[0];
-  say(
+  news(
     s.kind === 2
       ? 'A cruise liner from ' + p.n + ' ties up and tourists pour ashore.'
       : s.kind
@@ -459,6 +460,7 @@ function mover(m, see) {
   const [sx, sy] = scr(m.a, m.b);
   if (!see(sx, sy, 60)) return;
   if (m.jet) return jet(m.a, m.b, 0, m.ax, 0.75);
+  if (m.ferry) return ferryBoat(m);
   if (m.ship) return ship(m);
   if (m.mg) return mgCar(m);
   const ax = m.tr ? m.ax : m.d % 2;

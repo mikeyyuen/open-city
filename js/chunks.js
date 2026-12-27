@@ -129,6 +129,7 @@ function put2(c, j) {
     h = l.c.height - skip;
   if (h > 0) X.drawImage(l.c, 0, skip, l.c.width, h, c.X - CS * HW - 48, y0 + skip / q, l.c.width / q, h / q);
 }
+const grass = () => (dry ? '#e2bd80' : GRASS[season]);
 function diamond(c, col) {
   X.fillStyle = col;
   const w = CS * HW + 0.6,
@@ -155,8 +156,8 @@ function paint(i, ctx, E = 0.02) {
     h = hash(x, y, 8);
   if (water[i]) {
     const d = wd[i];
-    poly(g, D, d > 5 ? SEA : mix(season === 3 ? '#5fb3bd' : '#46aeb4', SEA, ss(0, 1, (d - 1 + hash(x, y, 31) * 0.7) / 4.7)));
-    const bank = season === 3 ? '#c9d3d2' : '#c2a468';
+    poly(g, D, d > 5 ? SEA : mix(snowy() ? '#5fb3bd' : '#46aeb4', SEA, ss(0, 1, (d - 1 + hash(x, y, 31) * 0.7) / 4.7)));
+    const bank = snowy() ? '#c9d3d2' : '#c2a468';
     if (land(x - 1, y)) {
       poly(
         g,
@@ -202,8 +203,8 @@ function paint(i, ctx, E = 0.02) {
       );
     }
   } else {
-    let c = sand[i] ? (season === 3 ? '#e9e6d6' : '#efd699') : mix(GRASS[season], season === 3 ? '#d3e3e6' : '#4f8f45', nz[i] * 0.5 + h * 0.1);
-    if (t === COM || t === IND || (t === RES && S.lvl[i] > 2) || (t === MARK && !GRASSY.has(S.vr[i] % 100))) c = season === 3 ? '#d9dfde' : '#d6cfbf';
+    let c = sand[i] ? (snowy() ? '#e9e6d6' : '#efd699') : mix(grass(), snowy() ? '#d3e3e6' : dry ? '#cf9f62' : '#4f8f45', nz[i] * 0.5 + h * 0.1);
+    if (t === COM || t === IND || (t === RES && S.lvl[i] > 2) || (t === MARK && !GRASSY.has(S.vr[i] % 100))) c = snowy() ? '#d9dfde' : '#d6cfbf';
     poly(g, D, c);
     if (!t && !sand[i] && !S.road[i] && h > 0.6)
       poly(
@@ -214,7 +215,7 @@ function paint(i, ctx, E = 0.02) {
           [h * 0.6 + 0.2, 0.42],
           [h * 0.6, 0.42]
         ],
-        season === 3 ? '#ffffff' : '#ffffff22'
+        snowy() ? '#ffffff' : '#ffffff22'
       );
     if (sand[i] && !t && !S.road[i] && season === 1 && val[i] > 0.12 && h > 0.4)
       for (const [u, v] of [
@@ -238,7 +239,7 @@ function paint(i, ctx, E = 0.02) {
         C.fill();
       }
   }
-  if (hill[i]) poly(g, D, season === 3 ? '#e8f0f0' : ['#8fbf62', '#7fb055', '#b09a52'][season]);
+  if (hill[i]) poly(g, D, snowy() ? '#e8f0f0' : dry ? '#cf9a62' : ['#8fbf62', '#7fb055', '#b09a52'][season]);
   if (S.road[i]) {
     const n = DIR.map(([a, b]) => roadAt(x + a, y + b)),
       W = water[i],
@@ -287,13 +288,13 @@ function paint(i, ctx, E = 0.02) {
       }
     }
     const pv = arm(0.1, 0.9);
-    for (const r of pv) rect(r, W ? '#f0e4c9' : season === 3 ? '#e3e8e8' : '#ddd6c6');
+    for (const r of pv) rect(r, W ? '#f0e4c9' : snowy() ? '#e3e8e8' : '#ddd6c6');
     if (S.road[i] === 4) {
       /* a paved street for walking, with café tables here and there */
-      for (const r of arm(0.1, 0.9)) rect(r, season === 3 ? '#dfe0dc' : '#e0c9a6');
+      for (const r of arm(0.1, 0.9)) rect(r, snowy() ? '#dfe0dc' : '#e0c9a6');
       for (let k = 0; k < 5; k++)
         for (let j = k & 1; j < 5; j += 2)
-          rect([0.12 + k * 0.155, 0.12 + j * 0.155, 0.12 + (k + 1) * 0.155, 0.12 + (j + 1) * 0.155], season === 3 ? '#d2d4d0' : '#d3b48c');
+          rect([0.12 + k * 0.155, 0.12 + j * 0.155, 0.12 + (k + 1) * 0.155, 0.12 + (j + 1) * 0.155], snowy() ? '#d2d4d0' : '#d3b48c');
       if (h < 0.45)
         for (const [u, v] of [
           [0.32, 0.34],
@@ -306,7 +307,7 @@ function paint(i, ctx, E = 0.02) {
     const hw = S.road[i] === 2,
       bv = S.road[i] === 3 && !W,
       bike = bv && law('cycle');
-    for (const r of arm(hw || bv ? 0.15 : 0.22, hw || bv ? 0.85 : 0.78)) rect(r, hw ? '#454f58' : season === 3 ? '#6d7880' : '#5b6670');
+    for (const r of arm(hw || bv ? 0.15 : 0.22, hw || bv ? 0.85 : 0.78)) rect(r, hw ? '#454f58' : snowy() ? '#6d7880' : '#5b6670');
     if (bike)
       for (const [p, q] of [
         [0.17, 0.23],
@@ -326,7 +327,7 @@ function paint(i, ctx, E = 0.02) {
     const c = hw ? '#ffd21fee' : '#ffffffcc',
       ew = n[0] && n[2] && !n[1] && !n[3],
       ns = n[1] && n[3] && !n[0] && !n[2];
-    if (bv && !tr && (ew || ns)) rect(ew ? [-0.01, 0.46, 1.01, 0.54] : [0.46, -0.01, 0.54, 1.01], season === 3 ? '#e8f0ee' : '#6fae52');
+    if (bv && !tr && (ew || ns)) rect(ew ? [-0.01, 0.46, 1.01, 0.54] : [0.46, -0.01, 0.54, 1.01], snowy() ? '#e8f0ee' : '#6fae52');
     else if (tr) {
     } else if (n[0] && n[2] && !n[1] && !n[3]) {
       rect([0.12, 0.48, 0.38, 0.52], c);

@@ -220,7 +220,8 @@ function econ() {
   const cap =
     (1500 + S.hw.length * 12000 + (S.rail.length > 12 ? 25000 : 0) + S.ports.length * 90000 * (knows('boxes') ? 1.3 : 1) + S.airs.length * 8000) *
     (knows('sats') ? 1.15 : 1) *
-    (knows('telegraph') ? 1.05 : 1);
+    (knows('telegraph') ? 1.05 : 1) *
+    S.deal;
   const f = Math.min(1, cap / (wEx + wIm + 1));
   E.ex = (wEx * f) | 0;
   E.im = (wIm * f) | 0;

@@ -15,6 +15,7 @@ A self-running isometric city builder. You don't place anything: the city founds
 - **Shows its age**: nine eras from Settlement to Interstellar, with Victorian, art deco, modernist, high-tech and green buildings from the years they went up in
 - **Builds great works** over many years, from an exhibition palace to a ring around the world
 - **Has bad days**: rare fires, floods, earthquakes and worse, followed by rebuilding
+- **Nine kinds of map**: coast, river valley, lakes, islands, fjords, strait, delta, crater and desert
 - Seasons, day and night, ships, trains, aircraft, rockets, and people on the pavements when you look closely
 - Saves to your browser's local storage, so the city is still there when you come back
 

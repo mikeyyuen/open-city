@@ -119,6 +119,7 @@ function council() {
   }
   publicServices(mk);
   transit(mk);
+  ferries(mk);
   towns(mk);
   wonders();
   if (er >= 5 && knows('storage') && n[70] < 1 + p / 90000 && n[37] + n[8] > 8)

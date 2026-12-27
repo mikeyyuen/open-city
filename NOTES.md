@@ -16,15 +16,16 @@ For whoever picks this up next. Work happens on `next`; `main` is the live site.
 - **Disasters** (`disasters.js`): rare, limited, with ruins, rebuilding and memorial gardens.
 - **Report** (`report.js`): tabs, map layers, charts.
 - Two more eras, Orbital and Interstellar.
+- **Maps**: strait, delta, crater and desert river join the first five. `dry` marks the desert, which keeps its sand and has no snow.
+- **Outside world** (`world.js`): the six cities grow, sign pacts and put up tariffs. Ferries. Ticker gossip, which is never logged.
 
 ## In progress
 
-- More kinds of map.
+- Late-game checks and polish.
 
 ## Queue
 
-- Ferries, funiculars and cable cars.
-- Trade partners that change over time: deals, rivalries, twin towns.
+- Funiculars and cable cars for the hilly maps.
 - Sound, off by default.
 - Sharing a map by its number.
 

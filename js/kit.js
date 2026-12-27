@@ -225,6 +225,7 @@ function tree(g, u, v, k, s = 1) {
   c.beginPath();
   c.ellipse(x + 3 * s, y, 6 * s, 2.6 * s, 0, 0, 7);
   c.fill();
+  if (dry && k % 3) return palm(g, x, y, s, k);
   if (k % 3 === 2) {
     for (let i = 0; i < 3; i++) {
       const w = (6.5 - i * 1.5) * s,
@@ -242,7 +243,33 @@ function tree(g, u, v, k, s = 1) {
   }
   c.fillStyle = T(g, '#6d4c36');
   c.fillRect(x - 0.8 * s, y - 6 * s, 1.6 * s, 6 * s);
-  blob(g, u, v, 9.5 * s, 5.4 * s, LEAF[g.s][k % 3]);
+  blob(g, u, v, 9.5 * s, 5.4 * s, LEAF[dry ? 1 : g.s][k % 3]);
+}
+function palm(g, x, y, s, k) {
+  const c = g.c,
+    h = (13 + (k % 4)) * s,
+    lean = (k & 1 ? 2 : -2) * s;
+  c.strokeStyle = T(g, '#8a6a48');
+  c.lineWidth = 1.5 * s;
+  c.beginPath();
+  c.moveTo(x, y);
+  c.quadraticCurveTo(x, y - h * 0.6, x + lean, y - h);
+  c.stroke();
+  for (let j = 0; j < 7; j++) {
+    const a = -0.3 + (j / 6) * 3.74,
+      r = 7.5 * s;
+    c.strokeStyle = T(g, j & 1 ? '#4f8f45' : '#6aa84a');
+    c.lineWidth = 1.7 * s;
+    c.beginPath();
+    c.moveTo(x + lean, y - h);
+    c.quadraticCurveTo(
+      x + lean + Math.cos(a) * r * 0.7,
+      y - h - Math.abs(Math.sin(a)) * r * 0.7 - 2 * s,
+      x + lean + Math.cos(a) * r,
+      y - h - Math.sin(a) * r * 0.3 + 1.5 * s
+    );
+    c.stroke();
+  }
 }
 
 /* ---------- sprites ---------- */
@@ -327,7 +354,7 @@ function sprite(key, H, n, draw, force, W2 = 72) {
   scx.globalAlpha = 1;
   scx.clearRect(0, 0, W2 * SP, H2 * SP);
   scx.setTransform(SP, 0, 0, SP, 0, 0);
-  const g = { c: scx, ox: W2 / 2, oy, n, w: season === 3, s: season };
+  const g = { c: scx, ox: W2 / 2, oy, n, w: snowy(), s: season };
   let q = 0;
   for (const h of key) q = (Math.imul(q ^ h.charCodeAt(0), 16777619) + 7) | 0;
   g.r = () => {

@@ -53,7 +53,7 @@ function mapColour(i) {
     case MARK:
       return [255, 210, 31];
   }
-  return forest[i] && !S.cut[i] ? [70, 140, 75] : sand[i] ? [239, 214, 153] : [124, 186, 88];
+  return forest[i] && !S.cut[i] ? [70, 140, 75] : sand[i] ? [239, 214, 153] : dry ? [222, 184, 126] : [124, 186, 88];
 }
 function layerValue(i) {
   const c = cellOf(i);
@@ -305,7 +305,7 @@ const TABS = {
         .map((o, k) => {
           const m = modes(o, k),
             by = m.length > 1 ? m.slice(0, -1).join(', ') + ' and ' + m[m.length - 1] : m[0];
-          return `<li><b>${o.n}</b>${m.length ? ` by ${by}: sells ${SELLS[o.s]}, buys ${BUYS[o.b]}.` : ': no route yet.'}</li>`;
+          return `<li><b>${o.n}</b> (${fmt(o.p || 1000)})${m.length ? ` by ${by}: sells ${SELLS[o.s]}, buys ${BUYS[o.b]}.` : ': no route yet.'}${o.deal ? ` <b>${{ pact: 'Trade pact', twin: 'Twin city', fair: 'Trade fair', tariff: 'Tariffs', strike: 'Dock strike' }[o.deal]}.</b>` : ''}</li>`;
         })
         .join('')}</ul>`
     );
@@ -363,7 +363,7 @@ const TABS = {
         .sort((a, b) => b.p + b.j - a.p - a.j)
         .map(
           c =>
-            `<div class="place"><div><b>${esc(c.n)}</b><small>${plural(c.p || 0, 'person', 'people')}, ${plural(c.j || 0, 'job')}. ${c.p ? `Happiness ${pct(c.h)}, crime ${pct(c.k)}, pollution ${pct(c.f)}.` : ''}</small></div>${showBtn(c.x, c.y)}</div>`
+            `<div class="place"><div><b>${esc(c.n)}</b><small>${CHAR[c.ch] || 'Settling in'}. ${plural(c.p || 0, 'person', 'people')}, ${plural(c.j || 0, 'job')}. ${c.p ? `Happiness ${pct(c.h)}, crime ${pct(c.k)}, pollution ${pct(c.f)}.` : ''}</small></div>${showBtn(c.x, c.y)}</div>`
         )
         .join('') +
       (S.zones.length ? h3('Industrial estates') + `<div class="row">${S.zones.map(z => showBtn(z.x, z.y, z.n)).join('')}</div>` : '')

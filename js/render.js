@@ -104,7 +104,7 @@ function drawGround(ms) {
     const l = c.lay[0];
     if (!l) {
       if (busy(24) && made++ && !first) {
-        diamond(c, season === 3 ? '#e4eeee' : GRASS[season]);
+        diamond(c, snowy() ? '#e4eeee' : grass());
         continue;
       }
       bake(c, 0, v.want);
@@ -182,6 +182,7 @@ function collectMovers() {
       add({ jet: 1, a, b, ax: S.airs[k].ax }, a, b);
     }
   });
+  if (!calm) for (const m of boatsF) if (m && m.f) add(m, m.a, m.b);
   for (const q of ships)
     if (q.pos) {
       q.ship = 1;
@@ -607,7 +608,10 @@ function frame(ms) {
       k++;
     }
     if (acc > 3) acc = 0;
-    if (speed) happen(dt);
+    if (speed) {
+      happen(dt);
+      gossip(dt);
+    }
   }
   if (!calm || sky === 0) clock += dt / 100;
   if (clock >= 1) {

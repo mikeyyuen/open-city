@@ -107,7 +107,7 @@ function happen(dt) {
     if (ps.length) {
       const i = ps[(rnd() * ps.length) | 0];
       rockets.push({ i, t: 0, z: 0, fl: 0, big: S.era >= 6 && rnd() < 0.5 });
-      if (rnd() < 0.3) say('Countdown begins at the launch pad.', i % N, (i / N) | 0);
+      if (rnd() < 0.3) news('Countdown begins at the launch pad.', i % N, (i / N) | 0);
     }
   }
   for (const q of rockets) {
@@ -124,12 +124,8 @@ function happen(dt) {
       if (q.t > 6 && q.z < 700 && puffs.length < 260) for (let k = 0; k < 2; k++) puffs.push({ x: x - 14 + rnd() * 24, y: y - q.z + 4 + rnd() * 8, l: 1.5 });
       if (q.t > 7 && !q.go) {
         q.go = 1;
-        if (rnd() < 0.3)
-          say(
-            q.star ? '' : q.big ? 'A starliner thunders off the pad, bound for orbit.' : 'Lift-off: a rocket climbs away from the launch pad.',
-            q.i % N,
-            (q.i / N) | 0
-          );
+        if (!q.star && rnd() < 0.3)
+          news(q.big ? 'A starliner thunders off the pad, bound for orbit.' : 'Lift-off: a rocket climbs away from the launch pad.', q.i % N, (q.i / N) | 0);
       }
       if (q.z > 1900) {
         if (S.lz != null && S.type[S.lz] === MARK && !rockets.some(o => o.land)) {

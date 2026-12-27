@@ -175,6 +175,7 @@ function start(d, sd, land) {
   sprites.clear();
   spritePx = 0;
   flocks = [];
+  boatsF = [];
   meteor = null;
   shake = 0;
   waves = null;
