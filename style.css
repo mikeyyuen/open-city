@@ -1,0 +1,408 @@
+:root {
+  color-scheme: light;
+  --sign: #00663b;
+  --ink: #14201b;
+  --yel: #ffd21f;
+  --sea: #14647a;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html,
+body {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--sea);
+  color: var(--ink);
+  font:
+    500 16px/1.4 Overpass,
+    'Trebuchet MS',
+    sans-serif;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+}
+canvas#c {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  display: block;
+}
+button {
+  font:
+    700 15px/1 Overpass,
+    'Trebuchet MS',
+    sans-serif;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  min-height: 44px;
+  padding: 4px 10px 0;
+  border-radius: 6px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:focus-visible {
+  outline: 3px solid var(--yel);
+  outline-offset: 1px;
+}
+button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+#sign {
+  position: fixed;
+  left: 12px;
+  top: 12px;
+  max-width: min(330px, calc(100% - 126px));
+  background: var(--sign);
+  color: #fff;
+  border-radius: 10px;
+  padding: 5px;
+  box-shadow: 0 3px 0 #0005;
+  pointer-events: none;
+}
+#sign > div {
+  border: 2px solid #fff;
+  border-radius: 7px;
+  padding: 10px 14px 7px;
+}
+h1 {
+  font-weight: 800;
+  font-size: clamp(24px, 6.6vw, 34px);
+  line-height: 1.05;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#sign p {
+  margin: 3px 0 0;
+  font-size: 16px;
+}
+#sign #era {
+  font-size: 14px;
+  margin: 0;
+}
+#pop {
+  color: var(--yel);
+  font-weight: 800;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+#news {
+  position: fixed;
+  left: 12px;
+  top: 0;
+  max-width: min(330px, calc(100% - 126px));
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 7px;
+  padding: 7px 10px 4px;
+  font:
+    500 14px/1.3 Overpass,
+    'Trebuchet MS',
+    sans-serif;
+  text-align: left;
+  min-height: 44px;
+}
+#side {
+  position: fixed;
+  right: 12px;
+  top: 12px;
+  display: grid;
+  gap: 6px;
+}
+#side button,
+.bar {
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 9px;
+}
+#side button {
+  min-width: 84px;
+}
+
+#dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  pointer-events: none;
+}
+.bar {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  pointer-events: auto;
+}
+#info {
+  flex-basis: 100%;
+  display: flex;
+  justify-content: center;
+}
+#info div {
+  background: var(--ink);
+  color: #fff;
+  border-radius: 8px;
+  padding: 9px 14px 6px;
+  font-size: 15px;
+  max-width: 440px;
+}
+#info b {
+  font-weight: 800;
+}
+
+dialog {
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  padding: 20px;
+  width: min(440px, calc(100% - 32px));
+  max-height: 80%;
+  color: var(--ink);
+  background: #fff;
+  overflow: auto;
+}
+dialog::backdrop {
+  background: #0a1f2899;
+}
+dialog h2 {
+  margin: 0 0 6px;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+dialog p {
+  margin: 0 0 14px;
+}
+dialog .row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+dialog .row button {
+  border: 2px solid var(--ink);
+}
+dialog .go {
+  background: var(--sign);
+  color: #fff;
+  border-color: var(--sign);
+}
+dialog h3 {
+  margin: 14px 0 6px;
+  font-size: 17px;
+}
+dialog .top {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  align-items: start;
+}
+/* ---------- City report ---------- */
+#tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  position: sticky;
+  top: -20px;
+  z-index: 1;
+  background: #fff;
+  margin: 0 -20px 10px;
+  padding: 8px 20px;
+  border-bottom: 2px solid var(--ink);
+  scrollbar-width: none;
+}
+#tabs::-webkit-scrollbar {
+  display: none;
+}
+#tabs button {
+  flex: none;
+}
+#tabs button[aria-selected='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.chips button {
+  border: 2px solid #14201b40;
+  font-size: 14px;
+  min-height: 40px;
+  padding: 3px 9px 0;
+}
+.facts {
+  margin: 0 0 12px;
+}
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 5px 0;
+  border-top: 1px solid #0002;
+}
+.facts dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+.plain {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+}
+.plain li {
+  padding: 5px 0;
+  border-top: 1px solid #0002;
+}
+.place {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+  border-top: 1px solid #0002;
+}
+.place small {
+  display: block;
+  font-size: 14px;
+}
+.place button,
+#page .row button,
+#list button {
+  border: 2px solid var(--ink);
+  flex: none;
+}
+#page table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 12px;
+}
+#page td {
+  padding: 5px 0;
+  border-top: 1px solid #0002;
+}
+#page td + td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.ch {
+  margin: 0 0 12px;
+}
+.ch figcaption {
+  display: flex;
+  justify-content: space-between;
+}
+.ch svg {
+  width: 100%;
+  display: block;
+  touch-action: pan-y;
+}
+.dot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  margin: 0 5px 0 0;
+}
+.ramp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ramp i {
+  flex: 1;
+  height: 10px;
+  border-radius: 3px;
+}
+#info p {
+  margin: 3px 0 0;
+  opacity: 0.9;
+}
+dialog .key {
+  font-size: 14px;
+  margin: 0;
+}
+#mini {
+  width: 100%;
+  aspect-ratio: 2;
+  display: block;
+  margin: 2px 0 6px;
+  cursor: pointer;
+}
+#list button {
+  border: 2px solid var(--ink);
+  margin-left: auto;
+  flex: none;
+}
+#list li {
+  align-items: center;
+}
+.sv {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  line-height: 1.2;
+  gap: 1px 10px;
+  align-items: center;
+  margin: 0 0 9px;
+}
+.key + .sv {
+  margin-top: 10px;
+}
+.sv i {
+  display: block;
+  height: 14px;
+  background: #14201b1c;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.sv i b {
+  display: block;
+  height: 100%;
+  background: var(--sign);
+}
+.sv i b.low {
+  background: #c1121f;
+}
+.sv small {
+  grid-column: 2;
+  font-size: 14px;
+  line-height: 1.3;
+}
+#list {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+}
+#list li {
+  display: flex;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid #0002;
+}
+#list b {
+  flex: 0 0 62px;
+  font-variant-numeric: tabular-nums;
+}

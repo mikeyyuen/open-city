@@ -1,22 +1,32 @@
 # open-city
 
-A self-running isometric city builder. You don't place anything: the city founds itself, lays roads, zones land, builds power, water and waste services, trades with neighbouring cities, and grows from a settlement into a space-age metropolis while you watch.
+A self-running isometric city builder. You don't place anything: the city founds itself, lays roads, zones land, elects mayors, builds its own services, trades with its neighbours, and grows from a settlement into something that sends ships to other stars, while you watch.
 
 **Play it:** https://mikeyyuen.github.io/open-city/
 
 ## What it does
 
-- Grows districts, roads, railways, farms, ports, airports and a spaceport on a 320 x 320 tile map
-- Simulates power, water, sewers, rubbish, food and trade with cities off the map
-- Passes a planning act in the Electric age: industry moves to estates behind tree belts, each linked to town by an elevated railway, with a few old works listed and kept
-- Seven eras from Settlement to Stellar, with seasons, day and night, ships, trains, aircraft and rockets
+- **Grows by itself** on a 320 x 320 tile map: districts, streets, boulevards, railways, farms, ports, airports, a spaceport and planned new towns
+- **Simulates its people**: ages, births, schooling, health, work, crime, pollution and happiness, neighbourhood by neighbourhood. The council builds schools, hospitals, libraries and police stations where they are needed most
+- **Runs on services and money**: power, water, sewers, rubbish, food, taxes, trade with six cities off the map, visitors, booms and slumps
+- **Has politics**: elections every five years, six parties, and laws that change how the city grows, from a clean air act to a green belt
+- **Gets about**: commuters fill the streets, busy ones are widened, and trams, metro, elevated railways and maglev lines follow
+- **Plans itself**: industrial estates behind tree belts, nature reserves, a conservation area, listed old works
+- **Shows its age**: nine eras from Settlement to Interstellar, with Victorian, art deco, modernist, high-tech and green buildings from the years they went up in
+- **Builds great works** over many years, from an exhibition palace to a ring around the world
+- **Nine kinds of map**: coast, river valley, lakes, islands, fjords, strait, delta, crater and desert
+- Seasons, day and night, ships, trains, aircraft, rockets, and people on the pavements when you look closely
 - Saves to your browser's local storage, so the city is still there when you come back
 
-Tap anything to inspect it. Open the City report for services, planning, trade and a timeline.
+Tap anything to inspect it; tap a home to hear from someone who lives there. The City report has maps, charts, accounts, the last election and a timeline. There are no tools for changing the city: watching is the whole game.
 
 ## Running it
 
-Everything is in one file, `index.html`, with no build step and no dependencies beyond an optional web font. Open it in a browser or serve the folder from any static host.
+There is no build step and nothing to install. Open `index.html` in a browser, or serve the folder from any static host. The only outside resource is an optional web font.
+
+## How the code is laid out
+
+`index.html` holds the page, `style.css` the looks, and `js/` the city. The scripts are ordinary ones, loaded in order and sharing one scope, rather than ES modules. That keeps the page working when it is opened straight from disk, and the order in `index.html` is the dependency order. Each file starts with a line saying what it is for.
 
 ## AI-generated code
 

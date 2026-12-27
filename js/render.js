@@ -1,0 +1,640 @@
+/* The frame: drawing the world and the main loop. */
+let sky = 0,
+  clock = 0.3,
+  speed = 1,
+  acc = 0,
+  sel = -1,
+  last = 0,
+  frameN = 0,
+  first = true,
+  dusk = 0,
+  uiT = 0,
+  saveT = 0;
+const glow = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d'),
+    r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(255,205,120,.6)');
+  r.addColorStop(0.4, 'rgba(255,180,90,.2)');
+  r.addColorStop(1, 'rgba(255,170,80,0)');
+  g.fillStyle = r;
+  g.fillRect(0, 0, 64, 64);
+  return c;
+})();
+function blit(s, x, y, a) {
+  if (a < 1) X.globalAlpha = a;
+  X.drawImage(s.c, x - s.ox, y - s.oy, s.w, s.h);
+  if (a < 1) X.globalAlpha = 1;
+}
+const lerp3 = (a, b, t) => a.map((q, i) => q + (b[i] - q) * t);
+
+/* What the camera sees this frame, in world pixels. */
+const view = { L: 0, R: 0, T: 0, B: 0, v0: 1, far: false, mist: '', vis: [], want: 1, t0: 0 };
+const see = (x, y, h) => x > view.L - 40 && x < view.R + 40 && y > view.T - 30 && y - h < view.B;
+const busy = b => performance.now() - view.t0 > b;
+const camera = () => X.setTransform(view.v0, 0, 0, view.v0, cv.width / 2 - cam.x * view.v0, cv.height / 2 - cam.y * view.v0);
+
+function render(ms) {
+  const v = view;
+  v.v0 = cam.z * dpr;
+  v.far = v.v0 < 1.1;
+  v.mist = lerp3(lerp3([214, 230, 230], [240, 205, 180], dusk * 0.7), [18, 27, 58], night)
+    .map(Math.round)
+    .join();
+  v.L = cam.x - W / 2 / cam.z;
+  v.R = cam.x + W / 2 / cam.z;
+  v.T = cam.y - H / 2 / cam.z;
+  v.B = cam.y + H / 2 / cam.z;
+  v.want = [0.15, 0.3, 0.6, 1.2, 2, 2.6].find(q => q >= v.v0 * 0.9) || 2.6;
+  v.t0 = performance.now();
+  spent = 0;
+  X.setTransform(1, 0, 0, 1, 0, 0);
+  X.fillStyle = `rgb(${v.mist})`;
+  X.fillRect(0, 0, cv.width, cv.height);
+  camera();
+  drawGround(ms);
+  drawWaves(ms);
+  drawLight();
+  const movs = collectMovers();
+  if (v.far) drawFar(ms, movs);
+  else drawNear(ms, movs);
+  drawPuffs();
+  drawCloudShade(ms);
+  drawEdge();
+  drawAir(ms);
+  drawSelection();
+  X.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (cam.z < 0.55) skyRing();
+  drawLabels();
+  overlay(ms);
+  first = false;
+  if (++frameN % 90 === 0) tidy(ms);
+}
+
+/* the outline of the whole map */
+function region() {
+  X.beginPath();
+  X.moveTo(0, 0);
+  X.lineTo(N * HW, N * HH);
+  X.lineTo(0, 2 * N * HH);
+  X.lineTo(-N * HW, N * HH);
+}
+/* ground layers, repainted within a time budget */
+function drawGround(ms) {
+  const v = view;
+  let made = 0;
+  v.vis.length = 0;
+  X.fillStyle = SEA;
+  region();
+  X.fill();
+  for (const c of chunks) {
+    if (c.X + CS * HW < v.L || c.X - CS * HW > v.R || c.Y + CS * 24 < v.T || c.Y - TOP > v.B) continue;
+    c.seen = ms;
+    v.vis.push(c);
+    if (c.deep) continue;
+    const l = c.lay[0];
+    if (!l) {
+      if (busy(24) && made++ && !first) {
+        diamond(c, snowy() ? '#e4eeee' : grass());
+        continue;
+      }
+      bake(c, 0, v.want);
+    } else if ((l.q !== v.want || l.old) && !busy(11)) bake(c, 0, v.want);
+    else if (c.todo.size) {
+      let k = 0;
+      for (const i of c.todo) {
+        paint(i, l.g);
+        c.todo.delete(i);
+        if (++k > 5) break;
+      }
+    }
+    put2(c, 0);
+  }
+}
+/* the places where wavelets glint never move, so they are worked out once per map */
+let waves = null;
+function wavePlaces() {
+  waves = [];
+  for (let k = 0; k < 2600; k++) {
+    const x = hash(k, 1, 7) * N,
+      y = hash(k, 2, 7) * N;
+    if (wd[id(x | 0, y | 0)] > 1) waves.push([...scr(x, y), id(x | 0, y | 0), k * 1.7]);
+  }
+}
+function drawWaves(ms) {
+  if (cam.z <= 0.3) return;
+  if (!waves) wavePlaces();
+  X.strokeStyle = 'rgba(255,255,255,.28)';
+  X.lineWidth = 1;
+  X.beginPath();
+  for (const [sx, sy, j, p] of waves) {
+    if (!see(sx, sy, 0) || S.road[j] || rail[j] || !water[j]) continue;
+    const a = Math.sin(ms / 1400 + p);
+    if (a < 0 && !calm) continue;
+    X.moveTo(sx - 5 * a, sy);
+    X.quadraticCurveTo(sx, sy - 2, sx + 5 * a, sy);
+  }
+  X.stroke();
+}
+/* dusk and night tint the ground; sprites carry their own night colours */
+function drawLight() {
+  if (!(night > 0 || dusk > 0)) return;
+  X.save();
+  X.setTransform(1, 0, 0, 1, 0, 0);
+  X.globalCompositeOperation = 'multiply';
+  X.fillStyle = `rgb(${lerp3(lerp3([255, 255, 255], [255, 196, 160], dusk * 0.75), [62, 76, 128], night).map(Math.round)})`;
+  camera();
+  region();
+  X.fill();
+  X.restore();
+}
+/* everything that moves at ground level, bucketed by depth so it can be drawn between buildings */
+function collectMovers() {
+  const bk = new Map(),
+    v = view;
+  if (v.far && cam.z <= 0.16) return bk;
+  const add = (m, a, b) => {
+    const sx = (a - b) * HW,
+      sy = (a + b) * HH;
+    if (sx < v.L - 80 || sx > v.R + 80 || sy < v.T - 60 || sy > v.B + 80) return;
+    const s = Math.floor(a) + Math.floor(b),
+      l = bk.get(s);
+    l ? l.push(m) : bk.set(s, [m]);
+  };
+  for (const m of cars) add(m, m.a, m.b);
+  for (const m of boats) {
+    m.boat = 1;
+    add(m, m.a, m.b);
+  }
+  for (const m of trainCars()) add(m, m.a, m.b);
+  jets.forEach((J, k) => {
+    if (J && J.a && J.a.z < 1 && S.airs[k]) {
+      const [a, b] = jp(S.airs[k], J.a);
+      add({ jet: 1, a, b, ax: S.airs[k].ax }, a, b);
+    }
+  });
+  if (!calm) for (const m of boatsF) if (m && m.f) add(m, m.a, m.b);
+  for (const q of ships)
+    if (q.pos) {
+      q.ship = 1;
+      q.a = q.pos[0];
+      q.b = q.pos[1];
+      add(q, q.a, q.b);
+    }
+  S.mags.forEach((L, k) => {
+    const m = mgs[k],
+      mt = S.mk[k];
+    if (m && mt !== 3)
+      for (let j = 0; j < (mt === 2 ? 2 : mt ? 4 : 3); j++) {
+        const q = m.s - j * (mt ? 0.92 : 1.05) * m.v;
+        if (q < 0 || q > L.length - 1) continue;
+        const [a, b] = rp(L, q),
+          c = rp(L, q + 0.4),
+          e = rp(L, q - 0.4);
+        add({ mg: 1, mt, a, b, fx: c[0] - e[0], fy: c[1] - e[1] }, a, b);
+      }
+  });
+  return bk;
+}
+
+/* far zoom: baked object layers, a few refreshed each frame */
+function drawFar(ms, movs) {
+  for (const l of movs.values()) for (const m of l) mover(m, see);
+  const q = Math.min(view.want, 1),
+    need = [],
+    old = [];
+  for (const c of view.vis)
+    if (!c.deep)
+      for (const j of [1, 2]) {
+        if (j === 1 ? night >= 1 : night <= 0) continue;
+        const l = c.lay[j];
+        if (!l) need.push([c, j]);
+        else if (l.q !== q || l.old === 2 || (l.old && ms - l.t > 900)) old.push([c, j, l.t]);
+      }
+  let k = 0;
+  need.sort((a, b) => Math.abs(a[0].Y + 192 - cam.y) - Math.abs(b[0].Y + 192 - cam.y));
+  for (const [c, j] of need) {
+    if (!first && k++ && busy(34)) break;
+    bake(c, j, q);
+  }
+  if (!need.length) {
+    old.sort((a, b) => a[2] - b[2]);
+    for (const [c, j] of old) {
+      if (k++ && busy(12)) break;
+      bake(c, j, q);
+    }
+  }
+  for (const c of view.vis) {
+    if (c.deep) continue;
+    if (night < 1 && c.lay[1]) put2(c, 1);
+    if (night > 0 && c.lay[2]) {
+      X.globalAlpha = night;
+      put2(c, 2);
+      X.globalAlpha = 1;
+    }
+  }
+}
+
+/* Near zoom draws tile by tile, back to front. Before that, a front-to-back pass works out what is
+   completely hidden behind nearer buildings. The screen is cut into 12-pixel strips and each strip keeps
+   the span already covered; a sprite whose every strip lies inside covered spans is never drawn. */
+const hzT = new Float32Array(2048),
+  hzB = new Float32Array(2048);
+let drawList = [];
+function hidden(s, sx, sy, s0, n) {
+  const e = s.ext,
+    k0 = ((sx - s.half) / 12 - s0) | 0;
+  for (let k = 0; k < e.length; k += 2) {
+    if (e[k] > e[k + 1]) continue;
+    const j = k0 + (k >> 1);
+    if (j < 0 || j >= n) continue;
+    const t = Math.max(view.T, sy + e[k]),
+      b = Math.min(view.B, sy + e[k + 1]);
+    if (t < b && (t < hzT[j] || b > hzB[j])) return false;
+  }
+  return true;
+}
+function cover(s, sx, sy, s0, n) {
+  const o = s.occ,
+    k0 = ((sx - s.half) / 12 - s0) | 0;
+  for (let k = 0; k < o.length; k += 2) {
+    if (o[k] >= o[k + 1]) continue;
+    const j = k0 + (k >> 1);
+    if (j < 0 || j >= n) continue;
+    const t = sy + o[k],
+      b = sy + o[k + 1];
+    if (t <= hzB[j] && b >= hzT[j]) {
+      if (t < hzT[j]) hzT[j] = t;
+      if (b > hzB[j]) hzB[j] = b;
+    } else if (b - t > hzB[j] - hzT[j]) {
+      hzT[j] = t;
+      hzB[j] = b;
+    }
+  }
+}
+function drawNear(ms, movs) {
+  const v = view,
+    d0 = clamp(Math.floor(v.T / HH) - 2, 0, 2 * N - 2),
+    d1 = clamp(Math.ceil((v.B + TOP) / HH) + 1, 0, 2 * N - 2),
+    e0 = Math.floor(v.L / HW) - 2,
+    e1 = Math.ceil(v.R / HW) + 2,
+    dark = night > 0.5,
+    street = cam.z > 0.95;
+  if (night > 0.05) {
+    X.globalCompositeOperation = 'lighter';
+    X.globalAlpha = night;
+    for (let s = d0 + (d0 & 1); s <= Math.min(d1, v.B / HH + 2); s += 2)
+      for (let e = e0 + (e0 & 1); e <= e1; e += 2) {
+        const x = (s + e) / 2,
+          y = (s - e) / 2;
+        if (inn(x, y) && S.road[id(x, y)]) X.drawImage(glow, e * HW - 26, (s + 1) * HH - 15, 52, 30);
+      }
+    X.globalAlpha = 1;
+    X.globalCompositeOperation = 'source-over';
+  }
+  const s0 = Math.floor(v.L / 12) - 12,
+    n = Math.min(2048, Math.ceil((v.R - v.L) / 12) + 24);
+  hzT.fill(1e9, 0, n);
+  hzB.fill(-1e9, 0, n);
+  drawList.length = 0;
+  for (let s = d1; s >= d0; s--) {
+    const sy = s * HH,
+      low = sy - 100 > v.B;
+    for (let e = e0 + ((e0 + s) & 1); e <= e1; e += 2) {
+      const x = (s + e) / 2,
+        y = (s - e) / 2;
+      if (x < 0 || y < 0 || x >= N || y >= N) continue;
+      const i = y * N + x,
+        t = S.type[i];
+      if (low && (!t || (t > 2 && t !== MARK) || (S.lvl[i] < 3 && t !== MARK)) && !hill[i]) continue;
+      if (!t && !hill[i] && (!forest[i] || S.cut[i]) && !magD[i] && !stn[i]) {
+        if (street && S.road[i] && !water[i] && !low && sy > v.T - 40) drawList.push({ i, s, sx: 0, sy, t: -1 });
+        continue;
+      }
+      const sx = e * HW,
+        it = { i, s, sx, sy, t, D: null, n: null, grow: 0 };
+      if (t && !hill[i]) {
+        const p = (ms - bornT[i]) / (S.lvl[i] > 2 && t < 3 ? 2600 : 900);
+        if (p < 1 && p >= 0 && !calm && !(t === MARK && S.vr[i] > 99)) {
+          it.grow = p || 1e-4;
+          drawList.push(it);
+          continue;
+        }
+      }
+      if (!hill[i]) {
+        it.D = night < 1 ? thing(i, 0) : null;
+        it.n = night > 0 ? thing(i, 1) : null;
+        const q = it.n || it.D;
+        if (q && !magD[i] && !stn[i]) {
+          if (hidden(q, sx, sy, s0, n)) continue;
+          cover(q, sx, sy, s0, n);
+        }
+      }
+      drawList.push(it);
+    }
+  }
+  let k = drawList.length - 1;
+  for (let s = d0; s <= d1; s++) {
+    for (; k >= 0 && drawList[k].s === s; k--) drawTile(drawList[k], ms, dark);
+    const l = movs.get(s);
+    if (l) for (const m of l) mover(m, see);
+  }
+}
+function drawTile(it, ms, dark) {
+  const { i, sx, sy, t } = it;
+  if (t < 0) return walkers(i, ms, dark);
+  if (magD[i] || stn[i]) {
+    const q = magSprite(i, dark);
+    if (q) blit(q, sx, sy, 1);
+  }
+  if (hill[i]) {
+    if (night < 1) drawHill(X, i, 0);
+    if (night > 0) {
+      X.globalAlpha = night;
+      drawHill(X, i, 1);
+      X.globalAlpha = 1;
+    }
+    return;
+  }
+  if (it.grow) return rising(i, sx, sy, it.grow, ms, dark);
+  if (it.D) blit(it.D, sx, sy, 1);
+  if (it.n) blit(it.n, sx, sy, it.D ? night : 1);
+  if (t === MARK) {
+    const k = S.vr[i];
+    spin(X, k, sx, sy, ms, i, dark);
+    if (!calm && puffs.length < 260) {
+      if (k === 14 && rnd() < 0.05) puffs.push({ x: sx - 9, y: sy - 32, l: 1.3 });
+      else if (k === 38 && rnd() < 0.07) puffs.push({ x: sx + 23, y: sy - 42, l: 1.4 });
+      else if (k === 46 && rnd() < 0.05) puffs.push({ x: sx + 3, y: sy - 53, l: 1.2, d: 1 });
+    }
+  } else if (t === IND) {
+    if (S.vr[i] > 125) plaque(sx, sy);
+    if (S.lvl[i] === 2 && S.vr[i] % 3 === 0 && !calm && puffs.length < 140 && rnd() < 0.02) puffs.push({ x: sx, y: sy - 42, l: 1, k: rnd() });
+  } else if (t === FARM && !calm && season !== 3 && S.vr[i] % 10 < 4) {
+    const x = i % N,
+      y = (i / N) | 0;
+    if (hash(x, y, 63) < 0.09) {
+      const ph = (ms / 5000 + hash(x, y, 64) * 7) % 2,
+        u = 0.12 + 0.76 * (ph < 1 ? ph : 2 - ph),
+        v = 0.3 + hash(x, y, 65) * 0.4;
+      prism(x + u, y + v, 0.09, 0.05, 0.5, 4, '#d8352b', 0);
+      prism(x + u - 0.03, y + v, 0.04, 0.045, 4, 6.5, '#f4f4ef', 0);
+    }
+  }
+}
+/* the blue plaque of a listed building */
+function plaque(sx, sy) {
+  X.fillStyle = '#2f5fa8';
+  X.beginPath();
+  X.arc(sx, sy + 19, 2.4, 0, 7);
+  X.fill();
+  X.fillStyle = '#fff';
+  X.beginPath();
+  X.arc(sx, sy + 19, 1, 0, 7);
+  X.fill();
+}
+/* a new building comes up out of the ground, with a crane if it is tall */
+function rising(i, sx, sy, p, ms, dark) {
+  const q = bspr(i, dark, 1);
+  if (!q) return;
+  const z = 1 - (1 - p) ** 2,
+    hh = q.c.height,
+    cut = Math.max(0, hh - 30 * SP) * (1 - z);
+  X.drawImage(q.c, 0, cut, q.c.width, hh - cut, sx - q.ox, sy - q.oy + cut / SP, q.w, (hh - cut) / SP);
+  if (!(S.lvl[i] > 2 && S.type[i] < 3)) return;
+  const top = sy - q.H * 0.95,
+    a = Math.sin(ms / 700 + i) * 22;
+  X.strokeStyle = '#ffb000';
+  X.lineWidth = 1.6;
+  X.beginPath();
+  X.moveTo(sx + 17, sy + 14);
+  X.lineTo(sx + 17, top);
+  X.moveTo(sx + 17 - a * 0.35, top + 3);
+  X.lineTo(sx + 17 + a, top + 3);
+  X.moveTo(sx + 17 + a * 0.8, top + 3);
+  X.lineTo(sx + 17 + a * 0.8, top + 16);
+  X.stroke();
+}
+function drawPuffs() {
+  for (const p of puffs) {
+    if (!see(p.x, p.y, 0)) continue;
+    X.globalAlpha = clamp(p.l * 0.4, 0, 0.5);
+    X.fillStyle = p.c || (p.d ? '#3d3d42' : night > 0.5 ? '#8087a5' : '#f3f3f0');
+    X.beginPath();
+    X.arc(p.x + (1 - p.l) * 26, p.y - (1 - p.l) * 34, Math.max(0.5, 3.5 + (1 - p.l) * 8), 0, 7);
+    X.fill();
+  }
+  X.globalAlpha = 1;
+}
+function drawCloudShade(ms) {
+  if (calm || night >= 1) return;
+  X.globalAlpha = 0.09 * (1 - night);
+  X.fillStyle = '#0a2a40';
+  for (let k = 0; k < 28; k++) {
+    const x = ((hash(k, 5, 3) * 17000 + ms * 0.012) % 17000) - 8500,
+      y = hash(k, 6, 3) * N * 24;
+    if (x > view.R + 100 || x < view.L - 290 || y > view.B + 60 || y < view.T - 60) continue;
+    X.beginPath();
+    for (let j = 0; j < 4; j++) X.ellipse(x + j * 62, y + (j % 2) * 18, 90, 38, 0, 0, 7);
+    X.fill();
+  }
+  X.globalAlpha = 1;
+}
+/* the region dissolves into mist at its edges */
+function drawEdge() {
+  X.transform(HW, HH, -HW, HH, 0, 0);
+  const m0 = `rgba(${view.mist},0)`,
+    m1 = `rgb(${view.mist})`;
+  for (const [a, b, c, d, x, y, w, h] of [
+    [0, 9, 0, 0, -26, -26, 35, N + 52],
+    [N, N - 9, 0, 0, N - 9, -26, 35, N + 52],
+    [0, 0, 0, 9, -26, -26, N + 52, 35],
+    [0, 0, N, N - 9, -26, N - 9, N + 52, 35]
+  ]) {
+    const g = X.createLinearGradient(a, c, b, d);
+    g.addColorStop(0, m1);
+    g.addColorStop(0.12, m1);
+    g.addColorStop(1, m0);
+    X.fillStyle = g;
+    X.fillRect(x, y, w, h);
+  }
+  camera();
+}
+/* sparks, effects, balloons and the odd airliner, over everything else */
+function drawAir(ms) {
+  for (const p of sparks) {
+    X.globalAlpha = clamp(p.l, 0, 1);
+    X.fillStyle = p.c;
+    X.beginPath();
+    X.arc(p.x, p.y, 1.7, 0, 7);
+    X.fill();
+  }
+  X.globalAlpha = 1;
+  effects(ms, see);
+  if (night < 0.6) for (const b of balloons) balloon(b, ms);
+  deer(ms);
+  drawBirds(ms);
+  if (plane) jet(plane.x, plane.y, 260, 0, 1);
+}
+function balloon(b, ms) {
+  const [x, y] = scr(b.x, b.y),
+    z = y - b.z - Math.sin(ms / 2600 + b.c) * 7;
+  if (!see(x, y, b.z + 40)) return;
+  X.globalAlpha = 1 - night / 0.6;
+  X.fillStyle = '#0a2a4022';
+  X.beginPath();
+  X.ellipse(x, y, 12, 5, 0, 0, 7);
+  X.fill();
+  X.fillStyle = PAINT[b.c];
+  X.beginPath();
+  X.arc(x, z, 15, Math.PI * 0.9, Math.PI * 0.1);
+  X.quadraticCurveTo(x + 11, z + 13, x + 3, z + 20);
+  X.lineTo(x - 3, z + 20);
+  X.quadraticCurveTo(x - 11, z + 13, x - 14.3, z + 4);
+  X.fill();
+  X.fillStyle = '#ffffffb0';
+  X.beginPath();
+  X.ellipse(x, z, 5, 15, 0, Math.PI, 0);
+  X.quadraticCurveTo(x + 4, z + 13, x + 1, z + 20);
+  X.lineTo(x - 1, z + 20);
+  X.quadraticCurveTo(x - 4, z + 13, x - 5, z);
+  X.fill();
+  X.fillStyle = '#7a5236';
+  X.fillRect(x - 3, z + 24, 6, 5);
+  X.globalAlpha = 1;
+}
+function drawSelection() {
+  if (sel < 0) return;
+  const x = sel % N,
+    y = (sel / N) | 0;
+  X.beginPath();
+  X.moveTo(...scr(x, y));
+  X.lineTo(...scr(x + 1, y));
+  X.lineTo(...scr(x + 1, y + 1));
+  X.lineTo(...scr(x, y + 1));
+  X.closePath();
+  X.lineWidth = 2.5 / Math.sqrt(cam.z);
+  X.strokeStyle = '#ffd21f';
+  X.stroke();
+}
+const labelW = new Map();
+function drawLabels() {
+  X.textAlign = 'center';
+  X.font = '800 14px Overpass,"Trebuchet MS",sans-serif';
+  const used = [];
+  for (const c of [...S.cen, ...S.zones]) {
+    const [a, b] = scr(c.x + 0.5, c.y + 0.5),
+      x = (a - cam.x) * cam.z + W / 2,
+      y = (b - cam.y) * cam.z + H / 2 - (16 + S.pop ** 0.4 * 0.35) * cam.z;
+    if (x < -90 || x > W + 90 || y < 0 || y > H) continue;
+    let w = labelW.get(c.n);
+    if (!w) labelW.set(c.n, (w = X.measureText(c.n).width / 2 + 6));
+    if (used.some(u => Math.abs(u[0] - x) < u[2] + w && Math.abs(u[1] - y) < 20)) continue;
+    used.push([x, y, w]);
+    X.fillStyle = c.r ? '#5b3f7ae6' : '#14201bd9';
+    X.beginPath();
+    X.roundRect(x - w, y - 14, w * 2, 20, 5);
+    X.fill();
+    X.fillStyle = '#fff';
+    X.fillText(c.n, x, y + 1);
+  }
+}
+/* let go of layers and sprites nobody has looked at for a while */
+function tidy(ms) {
+  for (const c of chunks) if (ms - c.seen > 4000) drop(c);
+  if (!view.far)
+    for (const c of view.vis)
+      for (const j of [1, 2])
+        if (c.lay[j] && c.lay[j].q > 0.6 && ms - c.lay[j].t > 5000) {
+          c.lay[j].c.width = 0;
+          c.lay[j] = 0;
+        }
+  /* keep sprite memory bounded: the ones unseen for longest go first */
+  if (spritePx > 26e6) {
+    for (const [k, q] of [...sprites].sort((a, b) => a[1].seen - b[1].seen)) {
+      if (spritePx < 18e6 || frameN - q.seen < 90) break;
+      spritePx -= q.c.width * q.c.height;
+      q.c.width = 0;
+      sprites.delete(k);
+    }
+  }
+}
+
+/* ---------- the loop ---------- */
+function setLight() {
+  const c = clock;
+  if (sky === 1) night = dusk = 0;
+  else if (sky === 2) {
+    night = 1;
+    dusk = 0;
+  } else {
+    night = ss(0.52, 0.62, c) * (1 - ss(0.9, 0.98, c));
+    dusk = Math.max(0, 1 - Math.abs(c - 0.54) / 0.09, 1 - Math.abs(c - 0.96) / 0.05);
+  }
+}
+/* On a slow device the canvas drops to a lower resolution, and does not try to go back up. */
+let slow = 0,
+  seenFrames = 0;
+function pace(gap) {
+  if (!autoQuality || document.hidden || gap > 0.25 || ++seenFrames < 120) return;
+  slow = clamp(slow + (gap > 0.034 ? 1 : -1.5), 0, 150);
+  if (slow >= 150 && quality > 0.6) {
+    quality -= 0.2;
+    slow = seenFrames = 0;
+    size();
+  }
+}
+function frame(ms) {
+  const gap = (ms - last) / 1000 || 0,
+    dt = Math.min(0.05, gap);
+  last = now = ms;
+  pace(gap);
+  if (!document.querySelector('dialog[open]')) {
+    acc += dt * speed * 4;
+    let k = 0;
+    while (acc >= 1 && k < 3) {
+      tick();
+      acc--;
+      k++;
+    }
+    if (acc > 3) acc = 0;
+    if (speed) {
+      happen(dt);
+      gossip(dt);
+    }
+  }
+  if (!calm || sky === 0) clock += dt / 100;
+  if (clock >= 1) {
+    clock -= 1;
+    season = (season + 1) % 4;
+    stale();
+  }
+  setLight();
+  movers(speed ? dt : 0);
+  follow(dt);
+  for (const p of puffs) p.l -= dt * 0.4;
+  puffs = puffs.filter(p => p.l > 0);
+  for (const p of sparks) {
+    p.l -= dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 26 * dt;
+    p.vx *= 0.985;
+  }
+  sparks = sparks.filter(p => p.l > 0);
+  render(ms);
+  if (ms - uiT > 250) {
+    uiT = ms;
+    $('pop').textContent = S.pop.toLocaleString('en-GB');
+    $('year').textContent = year();
+    $('era').textContent = ERA[S.era];
+    place();
+    if (sel >= 0) inspect(sel);
+  }
+  if (ms - saveT > 20000) {
+    saveT = ms;
+    save();
+  }
+  requestAnimationFrame(frame);
+}
