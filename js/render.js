@@ -105,14 +105,16 @@ function drawGround(ms) {
         continue;
       }
       bake(c, 0, v.want);
-    } else if ((l.q !== v.want || l.old) && !busy(11)) bake(c, 0, v.want);
-    else if (c.todo.size) {
+    } else if ((l.q !== v.want || l.old || c.todo.size > 14) && (!busy(11) || !made++)) {
+      /* Even in a frame that is running late one layer is made again, or on a slow machine the chunks drawn last
+         would wait for ever. A layer with many tiles to patch is quicker made whole. */
+      bake(c, 0, v.want);
+    } else if (c.todo.size) {
       let k = 0;
       for (const i of c.todo) {
-        /* a single tile is repainted without the overlap a whole layer uses, so it does not creep over its neighbours */
-        paint(i, l.g, 0.004);
+        repaint(c, i);
         c.todo.delete(i);
-        if (++k > 5) break;
+        if (++k > 5 || busy(12)) break;
       }
     }
     put2(c, 0);
@@ -439,6 +441,10 @@ function drawPuffs() {
 }
 function drawCloudShade(ms) {
   if (calm || night >= 1) return;
+  /* clouds drift over a box far wider than the map, but they only have the map to cast a shadow on */
+  X.save();
+  region();
+  X.clip();
   X.globalAlpha = 0.09 * (1 - night);
   X.fillStyle = '#0a2a40';
   for (let k = 0; k < 28; k++) {
@@ -449,7 +455,7 @@ function drawCloudShade(ms) {
     for (let j = 0; j < 4; j++) X.ellipse(x + j * 62, y + (j % 2) * 18, 90, 38, 0, 0, 7);
     X.fill();
   }
-  X.globalAlpha = 1;
+  X.restore();
 }
 /* In winter it snows, in flurries that come and go. The flakes are a few fixed layers that drift with the wind
    and slide past as the map is moved, the nearer ones faster. */
@@ -489,10 +495,19 @@ function drawEdge() {
   }
   camera();
 }
+/* How plainly a thing in the air is seen, 0 to 1, from the tile it is over and its height, which lifts it up the
+   screen towards the far corner. Whatever flies is drawn over the mist at the edge of the map, so it has to come
+   and go through that mist itself: beyond the edge there is no map for it to be over, and it is not drawn. */
+function aloft(x, y, z = 0) {
+  const k = z / (2 * HH);
+  return clamp((Math.min(x - k, y - k, N - x, N - y) - 2) / 5, 0, 1);
+}
+/* the same, for a point on the canvas */
+const aloftAt = (x, y) => aloft((x / HW + y / HH) / 2, (y / HH - x / HW) / 2);
 /* sparks, effects, balloons and the odd airliner, over everything else */
 function drawAir(ms) {
   for (const p of sparks) {
-    X.globalAlpha = clamp(p.l, 0, 1);
+    X.globalAlpha = clamp(p.l, 0, 1) * aloftAt(p.x, p.y);
     X.fillStyle = p.c;
     X.beginPath();
     X.arc(p.x, p.y, 1.7, 0, 7);
@@ -503,13 +518,19 @@ function drawAir(ms) {
   if (night < 0.6) for (const b of balloons) balloon(b, ms);
   deer(ms);
   drawBirds(ms);
-  if (plane) jet(plane.x, plane.y, 260, 0, 1);
+  if (plane) {
+    X.globalAlpha = aloft(plane.x, plane.y, 290);
+    if (X.globalAlpha > 0) jet(plane.x, plane.y, 260, 0, 1);
+    X.globalAlpha = 1;
+  }
 }
 function balloon(b, ms) {
   const [x, y] = scr(b.x, b.y),
     z = y - b.z - Math.sin(ms / 2600 + b.c) * 7;
-  if (!see(x, y, b.z + 40)) return;
-  X.globalAlpha = 1 - night / 0.6;
+  /* one that is let go over the city, at a fiesta, is not suddenly there */
+  const fade = aloft(b.x, b.y, b.z + 24) * (1 - night / 0.6) * clamp((b.t || 0) / 2, 0, 1);
+  if (fade <= 0 || !see(x, y, b.z + 40)) return;
+  X.globalAlpha = fade;
   X.fillStyle = '#0a2a4022';
   X.beginPath();
   X.ellipse(x, y, 12, 5, 0, 0, 7);

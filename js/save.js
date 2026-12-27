@@ -190,6 +190,7 @@ function start(d, sd, land) {
   }
   bornT.fill(-1e9);
   forgetSprites();
+  relane();
   flocks = [];
   boatsF = [];
   waves = null;

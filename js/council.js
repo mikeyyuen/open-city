@@ -9,6 +9,8 @@ function council() {
     loc = q => [(q - 1) % N, ((q - 1) / N) | 0];
   if (er > S.era) {
     S.era = er;
+    /* the cars parked in the streets are of their time, and are painted on the ground */
+    stale();
     say(S.name + ' enters the ' + ERA[er].toLowerCase() + '.');
     party();
   }

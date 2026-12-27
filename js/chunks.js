@@ -41,6 +41,11 @@ function dirty(x, y, r) {
         c.deep = 0;
         c.todo.add(id(x + a, y + b));
         for (const j of [1, 2]) if (c.lay[j]) c.lay[j].old = 1;
+        /* cars are parked in a street by what stands beside it, so the streets round a changed tile change too */
+        for (const [u, v] of DIR) {
+          const j = inn(x + a + u, y + b + v) ? id(x + a + u, y + b + v) : -1;
+          if (j >= 0 && S.road[j] === 1) chunks.at_[(((y + b + v) / CS) | 0) * NC + (((x + a + u) / CS) | 0)].todo.add(j);
+        }
       }
 }
 function stale() {
@@ -68,15 +73,7 @@ function bake(c, j, q) {
   const x0 = c.cx * CS,
     y0 = c.cy * CS;
   if (!j) {
-    for (let k = 0; k < CS; k++)
-      for (const [x, y] of [
-        [k, 0],
-        [k, CS - 1],
-        [0, k],
-        [CS - 1, k]
-      ])
-        paint(id(x0 + x, y0 + y), g, 0.07);
-    for (let y = 0; y < CS; y++) for (let x = 0; x < CS; x++) paint(id(x0 + x, y0 + y), g);
+    ground(c, g, () => 1);
     c.todo.clear();
     return;
   }
@@ -116,6 +113,48 @@ function bake(c, j, q) {
     }
   l.top = Math.max(c.Y - TOP, top - 2);
 }
+/* The ground of a chunk, or of the tiles of it that are wanted. All the ground goes down first and then everything
+   that lies on it, so that no tile's ground covers the end of its neighbour's road. The tiles along the far edges
+   are painted wide: the chunks beyond are drawn later and over this one, and have soft edges that want ground
+   under them and not the sea. The near edges are not, or they would lie across the roads of the chunks before. */
+function ground(c, g, want) {
+  const x0 = c.cx * CS,
+    y0 = c.cy * CS,
+    /* Each tile's ground laps under the tiles painted after it by about a pixel of the layer, however small the
+       layer is: two soft edges that only just meet let the backdrop show through as a faint grid. */
+    lap = Math.max(0.02, 0.047 / g.getTransform().a);
+  for (const part of [1, 2])
+    for (let y = 0; y < CS; y++)
+      for (let x = 0; x < CS; x++)
+        if (want(x0 + x, y0 + y)) paint(id(x0 + x, y0 + y), g, part === 1 ? (x === CS - 1 || y === CS - 1 ? Math.max(0.1, lap) : lap) : 0.02, part);
+}
+/* One tile of a ground layer painted again, after something on it has changed. What shows on a tile is not all
+   its own: roads reach in from next door, a bridge's shadow or a parked car's roof lies across the edge. So a box
+   of whole pixels round the tile is wiped, and every tile that could show in it is painted afresh, in the same
+   order as when the layer was made. Inside the box the result is what making it again would give. */
+function repaint(c, i) {
+  const l = c.lay[0],
+    g = l.g,
+    x = i % N,
+    y = (i / N) | 0,
+    m = g.getTransform(),
+    X0 = Math.floor(m.a * ((x - y - 1) * HW - 3) + m.e),
+    X1 = Math.ceil(m.a * ((x - y + 1) * HW + 3) + m.e),
+    Y0 = Math.floor(m.d * ((x + y) * HH - 9) + m.f),
+    Y1 = Math.ceil(m.d * ((x + y + 2) * HH + 10) + m.f),
+    /* how far away a tile can be and still have something of its own in the box: a soft edge reaches a pixel
+       further than the shape it belongs to, and that is a long way when the layer is small */
+    soft = 1.5 / m.a;
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.beginPath();
+  g.rect(X0, Y0, X1 - X0, Y1 - Y0);
+  g.clip();
+  g.clearRect(X0, Y0, X1 - X0, Y1 - Y0);
+  g.setTransform(m);
+  ground(c, g, (u, v) => Math.abs(u - v - x + y) * HW < 2 * HW + 6 + soft && Math.abs(u + v - x - y) * HH < 2 * HH + 19 + soft);
+  g.restore();
+}
 /* the sprite standing on a tile, if any */
 function thing(i, n, f) {
   return S.type[i] ? bspr(i, n, f) : forest[i] && !S.cut[i] ? tspr(forestK(i), n, f) : null;
@@ -141,20 +180,24 @@ function diamond(c, col) {
   X.lineTo(c.X - w, c.Y + h);
   X.fill();
 }
-function paint(i, ctx, E = 0.02) {
+/* part 1 paints only the ground, part 2 only what lies on it (roads, rails), and 0 both */
+function paint(i, ctx, E = 0.02, part = 0) {
   const x = i % N,
     y = (i / N) | 0,
     g = { c: ctx, ox: (x - y) * HW, oy: (x + y) * HH };
-  const D = [
-    [-E, -E],
-    [1 + E, -E],
-    [1 + E, 1 + E],
-    [-E, 1 + E]
-  ];
+  /* E is how far the ground reaches past the tile on its far sides; on the near sides it never reaches far */
+  const e = Math.min(E, 0.02),
+    D = [
+      [-e, -e],
+      [1 + E, -e],
+      [1 + E, 1 + E],
+      [-e, 1 + E]
+    ];
   const land = (a, b) => inn(a, b) && !water[id(a, b)],
     t = S.type[i],
     h = hash(x, y, 8);
-  if (water[i]) {
+  if (part === 2) {
+  } else if (water[i]) {
     const d = wd[i];
     poly(g, D, d > 5 ? SEA : mix(snowy() ? '#5fb3bd' : '#46aeb4', SEA, ss(0, 1, (d - 1 + hash(x, y, 31) * 0.7) / 4.7)));
     const bank = snowy() ? '#c9d3d2' : '#c2a468';
@@ -239,16 +282,44 @@ function paint(i, ctx, E = 0.02) {
         C.fill();
       }
   }
-  if (hill[i]) poly(g, D, snowy() ? '#e8f0f0' : dry ? '#cf9a62' : ['#8fbf62', '#7fb055', '#b09a52'][season]);
+  if (hill[i] && part !== 2) poly(g, D, snowy() ? '#e8f0f0' : dry ? '#cf9a62' : ['#8fbf62', '#7fb055', '#b09a52'][season]);
+  if (part === 1) return;
+  /* The shadow of a bridge lies on the water, a third of a tile off. None of it may fall on land, and it is
+     see-through, so its pieces overlap as little as they can. */
+  const shade = r => {
+    const s = [r[0] + 1 / 3, r[1] + 1 / 3, r[2] + 1 / 3, r[3] + 1 / 3],
+      q = [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1]
+      ].filter(([a, b]) => inn(x + a, y + b) && water[id(x + a, y + b)]);
+    for (const [a, b] of q.length === 4 ? [[0, 0]] : q) {
+      const t = q.length === 4 ? s : [Math.max(s[0], a), Math.max(s[1], b), Math.min(s[2], a + 1), Math.min(s[3], b + 1)];
+      if (t[2] > t[0] && t[3] > t[1])
+        poly(
+          g,
+          [
+            [t[0], t[1]],
+            [t[2], t[1]],
+            [t[2], t[3]],
+            [t[0], t[3]]
+          ],
+          '#0d4a5c88'
+        );
+    }
+  };
   if (S.road[i]) {
     const n = DIR.map(([a, b]) => roadAt(x + a, y + b)),
       W = water[i],
-      arm = (p, q) => {
+      /* An arm reaches a little way into the next tile, which has an arm reaching back: a join that only just
+         met would show the ground through it as a hairline. */
+      arm = (p, q, o = 0.04) => {
         const r = [[p, p, q, q]];
-        if (n[0]) r.push([q - 0.01, p, 1.01, q]);
-        if (n[1]) r.push([p, q - 0.01, q, 1.01]);
-        if (n[2]) r.push([-0.03, p, p + 0.01, q]);
-        if (n[3]) r.push([p, -0.03, q, p + 0.01]);
+        if (n[0]) r.push([q - 0.01, p, 1 + o, q]);
+        if (n[1]) r.push([p, q - 0.01, q, 1 + o]);
+        if (n[2]) r.push([-o, p, p + 0.01, q]);
+        if (n[3]) r.push([p, -o, q, p + 0.01]);
         return r;
       };
     const rect = (r, c, z = 0) =>
@@ -263,7 +334,7 @@ function paint(i, ctx, E = 0.02) {
         c
       );
     if (W) {
-      for (const r of arm(0.12, 0.88)) rect(r, '#0d4a5c88', -8);
+      for (const r of arm(0.12, 0.88, 0.01)) shade(r);
       for (const r of arm(0.12, 0.88)) {
         poly(
           g,
@@ -313,21 +384,21 @@ function paint(i, ctx, E = 0.02) {
         [0.17, 0.23],
         [0.77, 0.83]
       ]) {
-        if (n[0] && n[2]) rect([-0.01, p, 1.01, q], '#b5533f');
-        if (n[1] && n[3]) rect([p, -0.01, q, 1.01], '#b5533f');
+        if (n[0] && n[2]) rect([-0.04, p, 1.04, q], '#b5533f');
+        if (n[1] && n[3]) rect([p, -0.04, q, 1.04], '#b5533f');
       }
     const tr = tramD[i];
     if (tr)
       for (const o of [0.44, 0.56]) {
-        if (tr & 1) rect([0.5, o - 0.012, 1.01, o + 0.012], '#c9d2d6');
-        if (tr & 4) rect([-0.01, o - 0.012, 0.5, o + 0.012], '#c9d2d6');
-        if (tr & 2) rect([o - 0.012, 0.5, o + 0.012, 1.01], '#c9d2d6');
-        if (tr & 8) rect([o - 0.012, -0.01, o + 0.012, 0.5], '#c9d2d6');
+        if (tr & 1) rect([0.5, o - 0.012, 1.04, o + 0.012], '#c9d2d6');
+        if (tr & 4) rect([-0.04, o - 0.012, 0.5, o + 0.012], '#c9d2d6');
+        if (tr & 2) rect([o - 0.012, 0.5, o + 0.012, 1.04], '#c9d2d6');
+        if (tr & 8) rect([o - 0.012, -0.04, o + 0.012, 0.5], '#c9d2d6');
       }
     const c = hw ? '#ffd21fee' : '#ffffffcc',
       ew = n[0] && n[2] && !n[1] && !n[3],
       ns = n[1] && n[3] && !n[0] && !n[2];
-    if (bv && !tr && (ew || ns)) rect(ew ? [-0.01, 0.46, 1.01, 0.54] : [0.46, -0.01, 0.54, 1.01], snowy() ? '#e8f0ee' : '#6fae52');
+    if (bv && !tr && (ew || ns)) rect(ew ? [-0.04, 0.46, 1.04, 0.54] : [0.46, -0.04, 0.54, 1.04], snowy() ? '#e8f0ee' : '#6fae52');
     else if (tr) {
     } else if (n[0] && n[2] && !n[1] && !n[3]) {
       rect([0.12, 0.48, 0.38, 0.52], c);
@@ -356,8 +427,8 @@ function paint(i, ctx, E = 0.02) {
         );
     if (!n[0] && !n[2] && n[1] !== n[3]) n[1] = n[3] = 1;
     if (water[i]) {
-      const L = n[0] || n[2] ? [-0.01, 0.2, 1.01, 0.8] : [0.2, -0.01, 0.8, 1.01];
-      q(...L, '#0d4a5c88', -8);
+      const L = n[0] || n[2] ? [-0.04, 0.2, 1.04, 0.8] : [0.2, -0.04, 0.8, 1.04];
+      shade(n[0] || n[2] ? [-0.01, 0.2, 1.01, 0.8] : [0.2, -0.01, 0.8, 1.01]);
       poly(
         g,
         [
@@ -380,10 +451,10 @@ function paint(i, ctx, E = 0.02) {
       );
       q(...L, '#c9b79a');
     } else if (!S.road[i]) {
-      if (n[0]) q(0.3, 0.25, 1.01, 0.75, '#b3a48c');
-      if (n[2]) q(-0.01, 0.25, 0.7, 0.75, '#b3a48c');
-      if (n[1]) q(0.25, 0.3, 0.75, 1.01, '#b3a48c');
-      if (n[3]) q(0.25, -0.01, 0.75, 0.7, '#b3a48c');
+      if (n[0]) q(0.3, 0.25, 1.04, 0.75, '#b3a48c');
+      if (n[2]) q(-0.04, 0.25, 0.7, 0.75, '#b3a48c');
+      if (n[1]) q(0.25, 0.3, 0.75, 1.04, '#b3a48c');
+      if (n[3]) q(0.25, -0.04, 0.75, 0.7, '#b3a48c');
     }
     const c = g.c,
       P = (u, v) => [g.ox + (u - v) * HW, g.oy + (u + v) * HH];
@@ -419,11 +490,11 @@ function paint(i, ctx, E = 0.02) {
     const st = n[0] && n[2] ? 0 : n[1] && n[3] ? 1 : 2;
     for (const o of [0.4, 0.6]) {
       if (st === 0) {
-        c.moveTo(...P(0, o));
-        c.lineTo(...P(1, o));
+        c.moveTo(...P(-0.03, o));
+        c.lineTo(...P(1.03, o));
       } else if (st === 1) {
-        c.moveTo(...P(o, 0));
-        c.lineTo(...P(o, 1));
+        c.moveTo(...P(o, -0.03));
+        c.lineTo(...P(o, 1.03));
       } else {
         const a = n[0] ? 1 : 0,
           b = n[1] ? 1 : 0,

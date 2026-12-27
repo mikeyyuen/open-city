@@ -200,7 +200,9 @@ function wins(g, u0, v0, u1, v1, z0, z1, fh, cols, glass, o = {}) {
   }
 }
 function shade(g, u0, v0, u1, v1, h) {
-  const l = Math.min(0.34, h / 90);
+  /* no longer than fits in the picture's box, or the tip of the shadow is cut off square */
+  const l = Math.min(0.34, h / 90, ((g.ox - 1) / HW - (u1 - v0)) / 2);
+  if (l <= 0) return;
   poly(
     g,
     [
