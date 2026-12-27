@@ -32,7 +32,7 @@ const kindSites = k => sites[k].length;
 function raise(k, sea) {
   const s = KIND[k].size;
   const want = (x, y, d, v) =>
-    d > 34 || zone[id(x, y)] ? null : (sea ? (wdNear(x, y) < 2 ? null : 1) : 0) + (s > 2 ? -Math.abs(d - 13) * 0.05 : -d * 0.05) + v * 0.4;
+    d > 34 || zone[id(x, y)] || (sea && wdNear(x, y) < 2) ? null : (sea ? 1 : 0) + (s > 2 ? -Math.abs(d - 13) * 0.05 : -d * 0.05) + v * 0.4;
   return s === 1 ? landmark(k) : block(s, s, want, k);
 }
 function wipBuild() {
@@ -55,6 +55,10 @@ function wonders() {
 }
 /* twice a year: scaffolding climbs, and finished works open */
 function progress() {
+  /* a great work that is no longer standing (older cities lost some under bridges) may be built again */
+  const n = S.won.length;
+  S.won = S.won.filter(w => S.type[w.i] === MARK && S.vr[w.i] === w.k);
+  if (S.won.length !== n) wipBuild();
   for (const [i, was] of [...wip]) {
     const w = S.won.find(q => q.i === i),
       p = (S.t - w.t) / w.d,
@@ -70,7 +74,7 @@ function progress() {
       say(WON.find(q => q[0] === w.k)[7], x, y);
       party();
     } else wip.set(i, p);
-    if ((p * 8) | (0 !== was * 8) | 0) dirty(x, y, 0);
+    if (((p * 8) | 0) !== ((was * 8) | 0)) dirty(x, y, 0);
   }
   if (S.era >= 7) beyond();
 }

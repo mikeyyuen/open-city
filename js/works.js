@@ -129,7 +129,7 @@ function farmland() {
   const [x, y] = b,
     crop = (R() * 10) | 0;
   let m = 0;
-  if (landAt(x, y) && !S.road[id(x, y)]) {
+  if (landAt(x, y) && !S.road[id(x, y)] && S.type[id(x, y)] !== MARK) {
     const p = route(x, y);
     if (p && p.length < 40) lay(p);
   }
@@ -147,7 +147,7 @@ function farmland() {
     }
   return m > 20 ? id(x, y) + 1 : 0;
 }
-function seaRoute(i0) {
+function seaRoute(i0, no) {
   const P = new Int32Array(A).fill(-2),
     q = [i0];
   P[i0] = -1;
@@ -162,7 +162,7 @@ function seaRoute(i0) {
     }
     for (const [a, b] of DIR) {
       const j = id(x + a, y + b);
-      if (P[j] === -2 && water[j] && !S.road[j] && !rail[j] && !S.type[j]) {
+      if (P[j] === -2 && water[j] && !S.road[j] && !rail[j] && !S.type[j] && !(no && no.has(j))) {
         P[j] = i;
         q.push(j);
       }
@@ -172,7 +172,10 @@ function seaRoute(i0) {
 }
 /* a container port on reclaimed land: cranes on the quay, stacks and sheds behind, a sea lane to the edge */
 function port() {
-  const cand = [];
+  const cand = [],
+    /* the sea lanes of the ports there already are, which no new quay may fill in */
+    lanes = new Set();
+  for (const o of S.ports) for (const j of o.r) lanes.add(j);
   for (let k = 0; k < 3000; k++) {
     const x = (EDGE + 5 + R() * (N - 2 * EDGE - 10)) | 0,
       y = (EDGE + 5 + R() * (N - 2 * EDGE - 10)) | 0;
@@ -184,7 +187,7 @@ function port() {
         ax = -dy,
         ay = dx,
         T = (u, w) => [x + ax * u + dx * w, y + ay * u + dy * w];
-      let ok = landAt(...T(0, 4)) && !S.road[id(...T(0, 4))],
+      let ok = landAt(...T(0, 4)) && !S.road[id(...T(0, 4))] && S.type[id(...T(0, 4))] !== MARK,
         s = -Math.abs(d - 13) + R() * 3,
         land = 0;
       for (let u = -3; u <= 3 && ok; u++)
@@ -194,7 +197,7 @@ function port() {
           if (
             w < 1
               ? !water[j] || S.road[j] || rail[j] || S.type[j]
-              : !(landAt(X, Y) || (water[j] && wd[j] < 4 && !rail[j])) || S.road[j] || S.type[j] === MARK || S.lvl[j] > 2
+              : !(landAt(X, Y) || (water[j] && wd[j] < 4 && !rail[j] && belt[j] !== 2)) || S.road[j] || S.type[j] === MARK || S.lvl[j] > 2 || lanes.has(j)
           ) {
             ok = 0;
             break;
@@ -213,9 +216,17 @@ function port() {
       ax = -dy,
       ay = dx,
       T = (u, w) => [x + ax * u + dx * w, y + ay * u + dy * w],
-      sea = seaRoute(id(...T(0, -1)));
+      /* the port is not there yet, so its road and its sea lane are told to keep off its plot */
+      own = new Set(),
+      quay = new Set();
+    for (let u = -3; u <= 3; u++)
+      for (let w = -2; w <= 3; w++) {
+        own.add(id(...T(u, w)));
+        if (w > 0) quay.add(id(...T(u, w)));
+      }
+    const sea = seaRoute(id(...T(0, -1)), quay);
     if (!sea) continue;
-    const p = route(...T(0, 4));
+    const p = route(...T(0, 4), own);
     if (!p || p.length > 70) continue;
     for (let u = -3; u <= 3; u++)
       for (let w = 1; w <= 3; w++) {
@@ -309,38 +320,65 @@ function maglev(tx, ty, kind = 0, sx = S.cen[0].x, sy = S.cen[0].y) {
 function landmark(k) {
   let b = -1,
     bs = -9;
-  for (let i = 0; i < A; i++) {
-    const x = i % N,
-      y = (i / N) | 0;
-    if (!landAt(x, y) || S.road[i] || S.type[i] === MARK || (S.type[i] && S.type[i] < 4 && S.lvl[i] > 3)) continue;
-    const far = RURAL.includes(k),
-      nr = nearRoad(x, y);
-    let sea = 0;
-    for (const [a, c] of DIR) if (water[id(x + a, y + c)]) sea = 1;
-    let s;
-    if (k === 5 || k === 12 || k === 35 || k === 41 || k === 81) {
-      if (!sea || (k === 5 ? nr : !nr)) continue;
-      const D = wdNear(x, y);
-      if (D < (k === 41 ? 1 : 3)) continue;
-      s = k === 5 ? D * 0.3 - val[i] : D * 0.12 + val[i] * 0.4;
-    } else if (far) {
-      /* cheap test first: could this tile beat the best so far? */
-      if (0.8 - Math.abs(val[i] - 0.1) * 4 <= bs) continue;
-      const [, d] = nearest(x, y);
-      if (d > 34) continue;
-      s = 0.6 - Math.abs(val[i] - 0.1) * 4 - (S.type[i] && S.type[i] < 4 ? 1 : 0) - (k !== 8 && !nr ? 0.6 : 0);
-    } else {
-      if (!nr) continue;
-      s = k === 3 ? val[i] * 0.6 + sea * 0.6 : val[i] * (k === 4 || k === 19 ? 0.6 : 1);
+  /* Everything but the lighthouse stands beside a road or within reach of a district, so only that part of the
+     map is searched. The tiles left out are ones that would have been turned down anyway. */
+  let x0 = 0,
+    y0 = 0,
+    x1 = N - 1,
+    y1 = N - 1;
+  if (k !== 5) {
+    x0 = y0 = N;
+    x1 = y1 = 0;
+    for (const c of S.cen) {
+      x0 = Math.min(x0, c.x - 35);
+      x1 = Math.max(x1, c.x + 35);
+      y0 = Math.min(y0, c.y - 35);
+      y1 = Math.max(y1, c.y + 35);
     }
-    s += R() * 0.2;
-    if (s <= bs || (S.plan && NOISY.has(k) && homesNear(x, y, 5))) continue;
-    for (let a = -4; a <= 4; a++) for (let c = -4; c <= 4; c++) if (S.type[id(x + a, y + c)] === MARK && !(far && S.vr[id(x + a, y + c)] === k)) s -= 0.35;
-    if (s > bs) {
-      bs = s;
-      b = i;
+    for (const i of roads) {
+      const x = i % N,
+        y = (i / N) | 0;
+      if (x - 1 < x0) x0 = x - 1;
+      if (x + 1 > x1) x1 = x + 1;
+      if (y - 1 < y0) y0 = y - 1;
+      if (y + 1 > y1) y1 = y + 1;
     }
+    x0 = Math.max(0, x0);
+    y0 = Math.max(0, y0);
+    x1 = Math.min(N - 1, x1);
+    y1 = Math.min(N - 1, y1);
   }
+  const far = RURAL.includes(k);
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0, i = y * N + x0; x <= x1; x++, i++) {
+      if (!landAt(x, y) || S.road[i] || S.type[i] === MARK || (S.type[i] && S.type[i] < 4 && S.lvl[i] > 3)) continue;
+      const nr = nearRoad(x, y);
+      let sea = 0;
+      for (const [a, c] of DIR) if (water[id(x + a, y + c)]) sea = 1;
+      let s;
+      if (k === 5 || k === 12 || k === 35 || k === 41 || k === 81) {
+        if (!sea || (k === 5 ? nr : !nr)) continue;
+        const D = wdNear(x, y);
+        if (D < (k === 41 ? 1 : 3)) continue;
+        s = k === 5 ? D * 0.3 - val[i] : D * 0.12 + val[i] * 0.4;
+      } else if (far) {
+        /* cheap test first: could this tile beat the best so far? */
+        if (0.8 - Math.abs(val[i] - 0.1) * 4 <= bs) continue;
+        const [, d] = nearest(x, y);
+        if (d > 34) continue;
+        s = 0.6 - Math.abs(val[i] - 0.1) * 4 - (S.type[i] && S.type[i] < 4 ? 1 : 0) - (k !== 8 && !nr ? 0.6 : 0);
+      } else {
+        if (!nr) continue;
+        s = k === 3 ? val[i] * 0.6 + sea * 0.6 : val[i] * (k === 4 || k === 19 ? 0.6 : 1);
+      }
+      s += R() * 0.2;
+      if (s <= bs || (S.plan && NOISY.has(k) && homesNear(x, y, 5))) continue;
+      for (let a = -4; a <= 4; a++) for (let c = -4; c <= 4; c++) if (S.type[id(x + a, y + c)] === MARK && !(far && S.vr[id(x + a, y + c)] === k)) s -= 0.35;
+      if (s > bs) {
+        bs = s;
+        b = i;
+      }
+    }
   if (b >= 0) {
     put(b, MARK, 1);
     S.vr[b] = k;
@@ -384,7 +422,7 @@ function airport(L = 11) {
         const X = ax ? x + w : x + u,
           Y = ax ? y + u : y + w,
           j = id(X, Y);
-        if (!buildable(X, Y) || water[j] || hill[j] || rail[j] || S.road[j] || S.type[j] === MARK || S.lvl[j] > 2) {
+        if (!buildable(X, Y) || water[j] || hill[j] || rail[j] || S.road[j] || S.type[j] === MARK || S.lvl[j] > 2 || belt[j] === 2) {
           ok = 0;
           break;
         }
@@ -398,6 +436,7 @@ function airport(L = 11) {
   if (!best) return 0;
   const [x, y, ax] = best,
     T = (u, w) => (ax ? [x + w, y + u] : [x + u, y + w]),
+    undo = [],
     set = (u, w, k) => {
       const [X, Y] = T(u, w),
         j = id(X, Y);
@@ -408,6 +447,7 @@ function airport(L = 11) {
     for (let w = -1; w < 5; w++) {
       const [X, Y] = T(u, w),
         j = id(X, Y);
+      undo.push([j, S.type[j], S.lvl[j], S.vr[j], S.yr[j], S.cut[j]]);
       S.type[j] = S.lvl[j] = 0;
       S.cut[j] = 1;
       dirty(X, Y, 0);
@@ -420,12 +460,15 @@ function airport(L = 11) {
   const gate = T(5, 3),
     p = route(...gate);
   if (!p || p.length > 70) {
-    for (let u = 0; u < L; u++)
-      for (let w = 0; w < 3; w++) {
-        const [X, Y] = T(u, w);
-        S.type[id(X, Y)] = 0;
-        dirty(X, Y, 0);
-      }
+    /* no road can reach it: the farms and woods that were cleared for it are put back as they were */
+    for (const [j, t, l, v, yr, c] of undo) {
+      S.type[j] = t;
+      S.lvl[j] = l;
+      S.vr[j] = v;
+      S.yr[j] = yr;
+      S.cut[j] = c;
+      dirty(j % N, (j / N) | 0, 0);
+    }
     return 0;
   }
   lay(p);

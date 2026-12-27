@@ -170,7 +170,7 @@ function newTown() {
     const x = 22 + ((R() * (N - 44)) | 0),
       y = 22 + ((R() * (N - 44)) | 0),
       d = nearest(x, y)[1];
-    if (d < 25 || d > 70 || S.zones.some(z => Math.hypot(z.x - x, z.y - y) < 23)) continue;
+    if (d < 25 || d > 70 || !landAt(x, y) || S.type[id(x, y)] === MARK || S.zones.some(z => Math.hypot(z.x - x, z.y - y) < 23)) continue;
     let bad = 0,
       wet = 0;
     for (let q = -12; q <= 12 && bad < 12; q += 2)

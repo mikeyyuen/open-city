@@ -33,17 +33,42 @@ function walkers(i, ms, dark) {
       }
   }
 }
+/* Everyone on the pavement is copied from one small sheet: eight coats by four heads of hair across, four
+   complexions down, and the same again below for the night. */
+const FOLK = 3,
+  HAIR = ['#2b2420', '#6b4a2e', '#d9b25a', '#b9b4ab'],
+  LEGS = ['#39434a', '#2b3a55', '#6b5a48', '#39434a'];
+let folk = null;
+function folkSheet() {
+  folk = document.createElement('canvas');
+  folk.width = 32 * 4 * FOLK;
+  folk.height = 8 * 8 * FOLK;
+  const g = folk.getContext('2d');
+  g.scale(FOLK, FOLK);
+  for (let n = 0; n < 2; n++)
+    for (let sk = 0; sk < 4; sk++)
+      for (let co = 0; co < 8; co++)
+        for (let ha = 0; ha < 4; ha++) {
+          const x = (co * 4 + ha) * 4,
+            y = (n * 4 + sk) * 8;
+          g.fillStyle = '#0a2a4030';
+          g.fillRect(x + 0.8, y + 6.7, 2.8, 1);
+          g.fillStyle = tone(LEGS[ha], 1, n);
+          g.fillRect(x + 1.2, y + 5.2, 1.6, 1.8);
+          g.fillStyle = tone(COAT[co], 1, n);
+          g.fillRect(x + 1.1, y + 3, 1.8, 2.6);
+          g.fillStyle = n ? tone(SKIN[sk], 1.9, 1) : SKIN[sk];
+          g.fillRect(x + 1.3, y + 1.6, 1.4, 1.4);
+          g.fillStyle = tone(HAIR[ha], 1, n);
+          g.fillRect(x + 1.3, y + 1.2, 1.4, 0.6);
+        }
+}
 function person(a, b, who, t, dark) {
-  const px = (a - b) * HW,
-    py = (a + b) * HH,
-    bob = calm ? 0 : Math.abs(Math.sin(t * 7 + who)) * 0.5,
-    c = COAT[(hash(who, 4, 82) * 8) | 0];
-  X.fillStyle = '#0a2a4030';
-  X.fillRect(px - 1.2, py - 0.3, 2.8, 1);
-  X.fillStyle = dark ? tone(c, 1, 1) : season === 3 && who & 1 ? '#39434a' : c;
-  X.fillRect(px - 0.9, py - 4 - bob, 1.8, 3.6);
-  X.fillStyle = SKIN[who & 3];
-  X.fillRect(px - 0.7, py - 5.4 - bob, 1.4, 1.4);
+  if (!folk) folkSheet();
+  const h = hash(who, 4, 82),
+    co = season === 3 && who & 1 ? 6 : (h * 8) | 0,
+    bob = calm ? 0 : Math.abs(Math.sin(t * 7 + who)) * 0.5;
+  X.drawImage(folk, (co * 4 + ((h * 32) & 3)) * 12, ((dark ? 4 : 0) + (who & 3)) * 24, 12, 24, (a - b) * HW - 2, (a + b) * HH - 7 - bob, 4, 8);
 }
 /* cyclists share the boulevards once there are lanes for them */
 function cyclist(m) {

@@ -1,4 +1,4 @@
-/* Cars, boats, trains, planes, ships and flyers. */
+/* Boats, trains, planes, ships and flyers, and the step that moves anything along a grid. Road traffic is in traffic.js. */
 /* ---------- movers ---------- */
 let cars = [],
   boats = [],
@@ -40,50 +40,8 @@ const inView = (x, y, m) => {
     sy = (x + y) * HH;
   return Math.abs(sx - cam.x) < W / cam.z / 2 + m && Math.abs(sy - cam.y) < H / cam.z / 2 + m;
 };
-function newCar(i) {
-  const x = i % N,
-    y = (i / N) | 0,
-    d = (rnd() * 4) | 0,
-    bike = law('cycle') && S.road[i] === 3 && rnd() < 0.3;
-  if (!isRoad(x, y) || !isRoad(x + DIR[d][0], y + DIR[d][1])) return;
-  const trunk = S.road[i] === 2,
-    q = rnd();
-  cars.push({
-    x,
-    y,
-    d,
-    p: 0,
-    v: bike ? 0.8 : (S.era < 3 ? 0.6 : 1.1) + rnd() * 0.7 + (trunk ? 0.8 : 0),
-    st: trunk ? 0.97 : 0.72,
-    o: bike ? 0.29 : S.road[i] === 3 ? 0.17 : 0.13,
-    c: CARC[(rnd() * 6) | 0],
-    bike,
-    cart: S.era < 3,
-    lorry: S.era > 2 && q < (trunk ? 0.4 : 0.08),
-    bus: S.era > 2 && q > 0.9,
-    gt: S.era > 2 && q > 0.86 && q < 0.9,
-    van: S.era > 2 && q > 0.7 && q < 0.86
-  });
-}
-function traffic2(dt) {
-  const near = cam.z > 0.55,
-    area = Math.max(1, (W * H) / (cam.z * cam.z) / 576),
-    want = calm ? 0 : near ? Math.min(240, area * 0.16) : Math.min(420, (S.nr / 6 + Math.sqrt(S.pop) / 3) | 0),
-    m = 120;
-  if (near)
-    for (let k = 0; k < 40 && cars.length < want; k++) {
-      const u = cam.x + (rnd() - 0.5) * (W / cam.z + m),
-        v = cam.y + (rnd() - 0.5) * (H / cam.z + m),
-        x = (u / HW + v / HH) >> 1,
-        y = (v / HH - u / HW) >> 1;
-      if (inn(x, y) && S.road[id(x, y)] && rnd() < 0.12 + traffic[id(x, y)] * 0.8 + (S.road[id(x, y)] === 2 ? 0.5 : 0)) newCar(id(x, y));
-    }
-  else for (let k = 0; k < 4 && cars.length < want; k++) newCar(roads[(rnd() * roads.length) | 0]);
-  cars = cars.filter(c => step(c, isRoad, dt) && (!near || inView(c.x, c.y, m)));
-  if (cars.length > want + 60) cars.length = want + 60;
-}
 function movers(dt) {
-  traffic2(dt);
+  streetTraffic(dt);
   if (!calm) ferryStep(dt);
   wildlife(dt);
   if (!calm && boats.length < Math.min(40, 6 + S.cen.length * 2))
@@ -531,41 +489,16 @@ function mover(m, see) {
     }
     return;
   }
-  if (night > 0.4) {
-    const [hx, hy] = scr(m.a + DIR[m.d][0] * 0.3, m.b + DIR[m.d][1] * 0.3);
-    X.globalAlpha = night * 0.9;
-    X.drawImage(glow, hx - 9, hy - 6, 18, 12);
-    X.globalAlpha = 1;
-  }
-  if (m.bike) return cyclist(m);
-  if (m.cart) {
-    /* horse and cart */
-    const [p, q] = DIR[m.d],
-      horse = () => prism(m.a + p * 0.17, m.b + q * 0.17, 0.07, 0.025, 1.4, 4.4, '#7a5236', ax),
-      body = () => prism(m.a - p * 0.04, m.b - q * 0.04, 0.09, 0.05, 1.2, 4, '#b98a5e', ax);
-    p + q > 0 ? (body(), horse()) : (horse(), body());
-    return;
-  }
-  if (m.lorry || m.gt) {
-    const [p, q] = DIR[m.d],
-      cab = () => prism(m.a + p * 0.2, m.b + q * 0.2, 0.05, 0.06, 0.8, 6, '#f4f4ef', ax),
-      body = () => prism(m.a - p * 0.04, m.b - q * 0.04, 0.18, 0.065, 0.8, m.gt ? 6.5 : 8, m.gt ? '#3f9a78' : m.c, ax);
-    if (p + q > 0) {
-      body();
-      cab();
-    } else {
-      cab();
-      body();
+  if (m.bike) {
+    if (night > 0.4) {
+      const [hx, hy] = scr(m.a + DIR[m.d][0] * 0.3, m.b + DIR[m.d][1] * 0.3);
+      X.globalAlpha = night * 0.6;
+      X.drawImage(glow, hx - 6, hy - 4, 12, 8);
+      X.globalAlpha = 1;
     }
-  } else if (m.tram) {
-    prism(m.a, m.b, 0.3, 0.07, 0.8, 8.5, '#f4f4ef', ax);
-    prism(m.a, m.b, 0.305, 0.073, 0.8, 3.6, '#3f9a78', ax);
-  } else if (m.van) prism(m.a, m.b, 0.16, 0.07, 0.8, 7, m.c, ax);
-  else if (m.bus) prism(m.a, m.b, 0.2, 0.075, 1, 8, '#d8352b', ax);
-  else {
-    prism(m.a, m.b, 0.12, 0.06, 0.6, 3, m.c, ax);
-    prism(m.a, m.b, 0.065, 0.05, 3, 5, '#dfeef2', ax);
+    return cyclist(m);
   }
+  vehicle(m, sx, sy);
 }
 function spin(X, k, x, y, ms, i, n) {
   const a = calm ? 0.4 : ms / (k === 3 ? 4200 : k === 8 ? 900 : 1500) + i;
