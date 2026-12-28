@@ -132,6 +132,9 @@ h1 {
   border: 2px solid var(--ink);
   border-radius: 9px;
 }
+#side button[aria-pressed='true'] {
+  background: var(--ink);
+}
 #side button {
   min-width: 84px;
 }
@@ -153,6 +156,47 @@ h1 {
   gap: 2px;
   padding: 2px;
   pointer-events: auto;
+}
+/* the overlay strip */
+#lens {
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 9px;
+  padding: 2px;
+  max-width: 100%;
+  pointer-events: auto;
+}
+#lens[hidden] {
+  display: none;
+}
+/* a phone on its side: share a row with the speeds, clear of the buttons above */
+@media (max-height: 480px) and (min-width: 500px) {
+  #lens {
+    max-width: calc(100% - 206px);
+  }
+}
+#lensRow {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  position: relative;
+  scrollbar-width: none;
+}
+#lensRow::-webkit-scrollbar {
+  display: none;
+}
+#lensRow button {
+  flex: none;
+}
+#lensRow button:focus-visible {
+  outline-offset: -3px;
+}
+#lensKey {
+  margin: 4px 10px 5px;
+  font-size: 14px;
+}
+#lensKey .dot:not(:first-child) {
+  margin-left: 10px;
 }
 #info {
   flex-basis: 100%;

@@ -13,7 +13,7 @@ For whoever picks this up next. Work happens on `next`; `main` is the live site.
 - **Planning** (`towns.js`): green belt, nature reserves, conservation area, planned new towns, district characters.
 - **Great works** (`wonders.js`): 14, paid for by subscription, built over years in scaffolding. Moon, Mars and starships after that.
 - **Architecture by period** (`styles.js`): Victorian, art deco, modernist, high-tech, green.
-- **Report** (`report.js`): tabs, map layers, charts.
+- **Report** (`report.js`): tabs, map layers, charts. **Overlays** (`lens.js`): the same map layers over the live city; a new layer goes in `LAYERS`, `TINT` and `layerValue`, and shows in both.
 - **Street traffic** (`traffic.js`): about thirty kinds of vehicle by era (carts and omnibuses, vintage cars, saloons, vans, lorries, buses, emergency services, pods), each in many colours, drawn once per look and heading and then blitted. Lanes run from the middle of one tile to the middle of the next; drivers pick their next turn ahead, keep their distance, give way to whoever reaches a street first, avoid dead ends and think again when held up. Parked cars are painted on the ground beside homes and shops (`parked()`).
 - **More speed**: number-keyed tables in front of the sprite cache (`fastB`, `fastT`, `fastG`), hill facets and pedestrians cached, sprites shared between seasons unless their drawing reads `g.s`, `landmark()` searches only the settled part of the map, `districts()` remembers which centre each cell belongs to.
 - **Looks**: tall walls shade towards the street (`wall()`), night windows come in several lamp colours (`LITS`), string courses are wall-only (`band()`), it snows in winter (`drawSnow()`).
@@ -59,6 +59,8 @@ For whoever picks this up next. Work happens on `next`; `main` is the live site.
 - `wideRoads`: carriageways come in pairs, run opposite ways and lead somewhere; nobody drives the wrong way, and traffic does not lock solid.
 - `hubSites`: airports and spaceports are whole, reached by road, and get no new homes under the noise.
 - `models`: the nearest face of every ship and aircraft is the one that is seen, at a third of the headings.
+- `onTheGround`: no part of a plane on a runway, or of the starship on its field, has the ground painted over it.
+- `overlays`: every overlay colours the right tiles at every zoom, stays on the map, and its strip is clear of the other controls.
 - `blur`: nothing is copied to the screen at more than the size it was drawn, on an ordinary screen and a fine one, and slow frames never take the canvas below the page's own pixels for good.
 - `standing`: nothing built in the water, on a hill, on a road or in the mist.
 
@@ -75,6 +77,7 @@ When a probe finds something, check it against a magnified screenshot before bel
 - All the lanes of a wide road end in one ordinary street, so few cars set out towards an end, most drivers at a box take the way out, and `queues` thins the traffic when too much of it stands still. Without all three the ends lock solid.
 - Faces of a model are ordered by `inOrder()`, which compares two faces where they overlap on the screen. Sorting by the distance of a face's middle paints a ship's side over its bridge.
 - Pictures that are drawn once and copied (`SP` for buildings, `VSC` vehicles, `FOLK` people, `CRAFT_PX` ships and aircraft) are drawn at twice the size close up. `sharpen()` switches them all together. Sprites are redrawn in place a few to the frame, and the old one does until then, so read a sprite's own `sp` and not `SP` when cutting one up.
+- Things are drawn in order of their middle tile, so anything longer than a tile gets the next tile painted over its nose, unless that tile is laid first. Airfield paving (`FLAT` in `landmarks.js`) is drawn before all that moves or stands; add any new flat plot to it.
 - Bump the `?v=` number on every script and the stylesheet in `index.html` when publishing, so browsers do not mix old and new files.
 - `R()` is the seeded generator for the simulation. Use `rnd()` for anything that is only visual.
 - `S` is the whole saved city. New fields need a default in `defaults()` in `state.js`, because older saves will not have them.

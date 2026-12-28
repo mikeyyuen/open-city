@@ -18,6 +18,8 @@ window.Probe = (() => {
     for (const k in keep) window[k] = keep[k];
   }
   const nothing = () => {};
+  /* the paving of the airfields */
+  const FLATS = new Set([20, 21, 22, 64, 65, 76]);
   const GROUND_ONLY = {
     drawWaves: nothing,
     drawLight: nothing,
@@ -507,6 +509,140 @@ window.Probe = (() => {
       plane = null;
       unstub();
       look(1, 1);
+    }
+    return out.list();
+  }
+
+  /* ---------- aircraft with the ground painted over them ---------- */
+  /* Each plane on a runway, and the starship on its field, is swapped for a loud flat strip as long as it is. With
+     everything that stands taken away, nothing may cover any of the strip, wherever between two tiles it is. */
+  function onTheGround() {
+    const out = gather('onTheGround'),
+      was = [jets, vessel],
+      loud = (a, b, ax, r) => {
+        const P = (u, v) => (ax ? scr(a + v, b + u) : scr(a + u, b + v));
+        X.globalAlpha = 1;
+        X.fillStyle = '#ff00ff';
+        X.beginPath();
+        X.moveTo(...P(-r, -0.2));
+        X.lineTo(...P(r, -0.2));
+        X.lineTo(...P(r, 0.2));
+        X.lineTo(...P(-r, 0.2));
+        X.fill();
+      },
+      over = { ...GROUND_ONLY },
+      real = thing,
+      covered = (a, b, ax, r, what, z) => {
+        const d = X.getImageData(0, 0, cv.width, cv.height).data;
+        for (let u = -r + 0.1; u < r - 0.05; u += 0.1) {
+          const [x, y] = ax ? px(a, b + u) : px(a + u, b),
+            o = (y * cv.width + x) * 4;
+          if (d[o] > 200 && d[o + 1] < 60 && d[o + 2] > 200) continue;
+          return out.add('the ground painted over ' + what, [a | 0, b | 0], { zoom: z, from: u.toFixed(1) });
+        }
+      };
+    for (const k of ['drawFar', 'drawNear', 'collectMovers']) delete over[k];
+    over.thing = (i, n, f) => (S.type[i] === MARK && FLATS.has(S.vr[i]) ? real(i, n, f) : null);
+    over.jet = (a, b, z, ax) => loud(a, b, ax, 0.7);
+    over.drawVessel = v => loud(v.a, v.b, v.ax, 2.2);
+    stub(over);
+    try {
+      look(1, 1);
+      cars.length = 0;
+      for (const z of [0.7, 2]) {
+        strips().forEach((P, k) => {
+          for (const s of [3, 3.3, 3.6, 3.95]) {
+            vessel = null;
+            jets = [];
+            jets[k] = { t: 9, v: 0, a: { s, z: 0, v: 0, age: 9, land: 0 } };
+            const [a, b] = jp(P, jets[k].a);
+            aim(...scr(a, b), z);
+            settle();
+            for (let q = 0; q < 12; q++) render(MS);
+            covered(a, b, P.ax, 0.7, 'a plane on the runway', z);
+          }
+        });
+        for (const [x, y] of fields5()) {
+          jets = [];
+          vessel = { x: x + 0.5, y: y + 0.5, a: x + 0.5, b: y + 0.5, ax: 0, t: 19, z: 0, f: 1, legs: 1 };
+          aim(...scr(x, y), z);
+          settle();
+          for (let q = 0; q < 12; q++) render(MS);
+          covered(x + 0.5, y + 0.5, 0, 2.2, 'the starship on its field', z);
+        }
+      }
+    } finally {
+      unstub();
+      [jets, vessel] = was;
+      stale();
+    }
+    return out.list();
+  }
+
+  /* ---------- overlays ---------- */
+  /* Every overlay, by both ways of drawing it, must colour each tile as its figures say and leave the space beyond
+     the map alone; and its strip must not lie over the other controls. */
+  function overlays() {
+    const out = gather('overlays'),
+      was = lens,
+      dot = (x, y) => {
+        const [a, b] = px(x + 0.5, y + 0.5);
+        return a < 2 || b < 2 || a > cv.width - 3 || b > cv.height - 3 ? null : [...X.getImageData(a, b, 1, 1).data];
+      },
+      paint = z => {
+        aim(0, N * HH, z);
+        lensT = -1e9;
+        render(MS);
+        X.setTransform(1, 0, 0, 1, 0, 0);
+        X.globalAlpha = 1;
+        X.fillStyle = '#000';
+        X.fillRect(0, 0, cv.width, cv.height);
+        camera();
+        drawLens(MS);
+      },
+      over = (c, s) => {
+        const [r, g, b, a] = s.slice(5, -1).split(',').map(Number);
+        return [r, g, b].map((q, k) => q * a + c[k] * (1 - a));
+      };
+    try {
+      for (const [k] of LAYERS) {
+        if (k === 'build') continue;
+        setLens(k);
+        /* the lines of the network are drawn over the colours, and would be taken for faults */
+        const lines = S.mags;
+        S.mags = [];
+        for (const z of [0.2, 0.36, 1.3]) {
+          paint(z);
+          let seen = 0;
+          for (let q = 0; q < 700 && seen < 160; q++) {
+            const r = z > 1 ? 14 : N / 2,
+              x = Math.floor(N / 2 - r + hash(q, 1, 5) * 2 * r),
+              y = Math.floor(N / 2 - r + hash(q, 2, 5) * 2 * r),
+              d = dot(x, y);
+            if (!d) continue;
+            seen++;
+            const e = lensInk[lensAt[id(x, y)]],
+              base = over([0, 0, 0], VEIL),
+              want = e ? over(base, e) : base;
+            /* from far off a pixel is wider than half a tile, so only tiles like their neighbours can be judged */
+            if (DIR.some(([a, b]) => !inn(x + a, y + b) || lensAt[id(x + a, y + b)] !== lensAt[id(x, y)])) continue;
+            if (want.some((w, j) => Math.abs(w - d[j]) > 12)) out.add('an overlay colours a tile wrongly', [x, y], { overlay: k, zoom: z });
+          }
+          const off = dot(-6, N / 2) || dot(N / 2, -6);
+          if (off && off[0] + off[1] + off[2]) out.add('an overlay spills off the map', null, { overlay: k, zoom: z });
+        }
+        S.mags = lines;
+        const box = $('lens').getBoundingClientRect();
+        for (const o of ['sign', 'news', 'side', 'speeds']) {
+          const r = $(o).getBoundingClientRect();
+          if (r.width && r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top)
+            out.add('the overlay strip lies over the ' + o, null, { overlay: k });
+        }
+        if (box.left < 0 || box.right > innerWidth + 1) out.add('the overlay strip runs off the screen', null, { overlay: k });
+      }
+    } finally {
+      setLens(was);
+      stale();
     }
     return out.list();
   }
@@ -1131,6 +1267,8 @@ window.Probe = (() => {
     wideRoads,
     hubSites,
     models,
+    onTheGround,
+    overlays,
     blur,
     pictures,
     farLayers,
