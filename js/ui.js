@@ -12,7 +12,9 @@ const modes = (o, k) =>
   );
 function tell(a, b, c) {
   const o = $('info'),
-    key = a + '|' + (b || '') + '|' + (c || '');
+    /* with an overlay on, what it says about this spot */
+    e = a && sel >= 0 ? lensNote(sel) : '',
+    key = a + '|' + (b || '') + '|' + (c || '') + '|' + e;
   if (o.dataset.key === key) return;
   o.dataset.key = key;
   if (!a) return o.replaceChildren();
@@ -20,9 +22,10 @@ function tell(a, b, c) {
     s = document.createElement('b');
   s.textContent = a;
   d.append(s, b ? ' ' + b : '');
-  if (c) {
+  for (const t of [c, e]) {
+    if (!t) continue;
     const q = document.createElement('p');
-    q.textContent = c;
+    q.textContent = t;
     d.append(q);
   }
   o.replaceChildren(d);
@@ -184,6 +187,7 @@ addEventListener('keydown', e => {
   } else if (k === ' ') setSpeed(speed ? 0 : lastSpeed);
   else if (k === '+' || k === '=') zoomAt(W / 2, H / 2, 1.2);
   else if (k === '-') zoomAt(W / 2, H / 2, 1 / 1.2);
+  else if (k === 'o' || (k === 'Escape' && lens)) setLens(lens ? '' : lensLast);
   else return;
   e.preventDefault();
 });

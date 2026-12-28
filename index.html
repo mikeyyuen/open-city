@@ -23,11 +23,16 @@
     </header>
     <button id="news" aria-live="polite"></button>
     <nav id="side" aria-label="City">
-      <button id="bNew">New city</button><button id="bLog">City</button><button id="bSky">Sky: auto</button><button id="bFit">View: all</button>
+      <button id="bNew">New city</button><button id="bLog">City</button><button id="bSky">Sky: auto</button><button id="bFit">View: all</button
+      ><button id="bLens" aria-pressed="false" aria-controls="lens">Overlay</button>
     </nav>
 
     <div id="dock">
       <div id="info" role="status"></div>
+      <div id="lens" role="group" aria-label="Overlay" hidden>
+        <div id="lensRow"></div>
+        <p id="lensKey"></p>
+      </div>
       <div class="bar" id="speeds" role="group" aria-label="Speed"></div>
     </div>
 
@@ -87,6 +92,7 @@
     <script defer src="js/render.js?v=11"></script>
     <script defer src="js/ui.js?v=11"></script>
     <script defer src="js/report.js?v=11"></script>
+    <script defer src="js/lens.js?v=11"></script>
     <script defer src="js/save.js?v=11"></script>
   </body>
 </html>

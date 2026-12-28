@@ -82,6 +82,7 @@ function render(ms) {
   else drawNear(ms, movs);
   drawPuffs();
   drawCloudShade(ms);
+  drawLens(ms);
   drawEdge();
   drawAir(ms);
   drawSelection();
@@ -601,7 +602,7 @@ document.fonts?.ready.then(() => labelW.clear());
 /* Where the controls sit, as [middle x, middle y, half width, half height], so that no name is drawn under them. */
 let uiBoxes = [];
 function uiRects() {
-  uiBoxes = [$('sign'), $('news'), $('side'), $('speeds'), $('info').firstElementChild]
+  uiBoxes = [$('sign'), $('news'), $('side'), $('speeds'), $('lens'), $('info').firstElementChild]
     .map(e => e && e.getBoundingClientRect())
     .filter(r => r && r.width && r.height)
     .map(r => [(r.left + r.right) / 2, (r.top + r.bottom) / 2, r.width / 2 + 4, r.height / 2 + 12]);

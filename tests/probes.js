@@ -579,6 +579,74 @@ window.Probe = (() => {
     return out.list();
   }
 
+  /* ---------- overlays ---------- */
+  /* Every overlay, by both ways of drawing it, must colour each tile as its figures say and leave the space beyond
+     the map alone; and its strip must not lie over the other controls. */
+  function overlays() {
+    const out = gather('overlays'),
+      was = lens,
+      dot = (x, y) => {
+        const [a, b] = px(x + 0.5, y + 0.5);
+        return a < 2 || b < 2 || a > cv.width - 3 || b > cv.height - 3 ? null : [...X.getImageData(a, b, 1, 1).data];
+      },
+      paint = z => {
+        aim(0, N * HH, z);
+        lensT = -1e9;
+        render(MS);
+        X.setTransform(1, 0, 0, 1, 0, 0);
+        X.globalAlpha = 1;
+        X.fillStyle = '#000';
+        X.fillRect(0, 0, cv.width, cv.height);
+        camera();
+        drawLens(MS);
+      },
+      over = (c, s) => {
+        const [r, g, b, a] = s.slice(5, -1).split(',').map(Number);
+        return [r, g, b].map((q, k) => q * a + c[k] * (1 - a));
+      };
+    try {
+      for (const [k] of LAYERS) {
+        if (k === 'build') continue;
+        setLens(k);
+        /* the lines of the network are drawn over the colours, and would be taken for faults */
+        const lines = S.mags;
+        S.mags = [];
+        for (const z of [0.2, 0.36, 1.3]) {
+          paint(z);
+          let seen = 0;
+          for (let q = 0; q < 700 && seen < 160; q++) {
+            const r = z > 1 ? 14 : N / 2,
+              x = Math.floor(N / 2 - r + hash(q, 1, 5) * 2 * r),
+              y = Math.floor(N / 2 - r + hash(q, 2, 5) * 2 * r),
+              d = dot(x, y);
+            if (!d) continue;
+            seen++;
+            const e = lensInk[lensAt[id(x, y)]],
+              base = over([0, 0, 0], VEIL),
+              want = e ? over(base, e) : base;
+            /* from far off a pixel is wider than half a tile, so only tiles like their neighbours can be judged */
+            if (DIR.some(([a, b]) => !inn(x + a, y + b) || lensAt[id(x + a, y + b)] !== lensAt[id(x, y)])) continue;
+            if (want.some((w, j) => Math.abs(w - d[j]) > 12)) out.add('an overlay colours a tile wrongly', [x, y], { overlay: k, zoom: z });
+          }
+          const off = dot(-6, N / 2) || dot(N / 2, -6);
+          if (off && off[0] + off[1] + off[2]) out.add('an overlay spills off the map', null, { overlay: k, zoom: z });
+        }
+        S.mags = lines;
+        const box = $('lens').getBoundingClientRect();
+        for (const o of ['sign', 'news', 'side', 'speeds']) {
+          const r = $(o).getBoundingClientRect();
+          if (r.width && r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top)
+            out.add('the overlay strip lies over the ' + o, null, { overlay: k });
+        }
+        if (box.left < 0 || box.right > innerWidth + 1) out.add('the overlay strip runs off the screen', null, { overlay: k });
+      }
+    } finally {
+      setLens(was);
+      stale();
+    }
+    return out.list();
+  }
+
   /* ---------- pictures stretched until they blur ---------- */
   /* Nearly everything is drawn once and then copied. A copy that lands on more pixels than it was made with is
      blurred, so every copy made for a frame is measured. Glows and cloud shadows are soft on purpose. */
@@ -1200,6 +1268,7 @@ window.Probe = (() => {
     hubSites,
     models,
     onTheGround,
+    overlays,
     blur,
     pictures,
     farLayers,

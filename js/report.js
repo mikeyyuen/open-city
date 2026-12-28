@@ -55,21 +55,41 @@ function mapColour(i) {
   }
   return forest[i] && !S.cut[i] ? [70, 140, 75] : sand[i] ? [239, 214, 153] : dry ? [222, 184, 126] : [124, 186, 88];
 }
-function layerValue(i) {
+/* a neighbourhood figure at one tile, shading from the middle of one cell to the next; with `lived`, only cells where
+   people live have a say */
+function cellAt(a, i, lived) {
+  const u = ((i % N) + 0.5) / 8 - 0.5,
+    v = (((i / N) | 0) + 0.5) / 8 - 0.5,
+    x = Math.floor(u),
+    y = Math.floor(v);
+  let t = 0,
+    w = 0;
+  for (let k = 0; k < 4; k++) {
+    const p = clamp(x + (k & 1), 0, CN - 1),
+      q = clamp(y + (k >> 1), 0, CN - 1),
+      c = q * CN + p;
+    if (lived && !cell.pop[c]) continue;
+    const f = (k & 1 ? u - x : 1 - u + x) * (k >> 1 ? v - y : 1 - v + y);
+    t += a[c] * f;
+    w += f;
+  }
+  return w ? t / w : 0;
+}
+function layerValue(i, layer) {
   const c = cellOf(i);
   switch (layer) {
     case 'value':
       return S.type[i] || S.road[i] ? clamp(val[i] / 1.3, 0, 1) : 0;
     case 'happy':
-      return cell.pop[c] ? clamp((cell.happy[c] - 0.25) / 0.6, 0.06, 1) : 0;
+      return cell.pop[c] ? clamp((cellAt(cell.happy, i, 1) - 0.25) / 0.6, 0.06, 1) : 0;
     case 'poll':
-      return clamp(cell.poll[c] / 14, 0, 1);
+      return clamp(cellAt(cell.poll, i) / 14, 0, 1);
     case 'crime':
-      return cell.pop[c] ? clamp(cell.crime[c] / 0.6, 0.06, 1) : 0;
+      return cell.pop[c] ? clamp(cellAt(cell.crime, i, 1) / 0.6, 0.06, 1) : 0;
     case 'traffic':
       return S.road[i] ? clamp(traffic[i] / 1.4, 0.06, 1) : 0;
     case 'transit':
-      return S.type[i] || S.road[i] ? cell.transit[c] : 0;
+      return S.type[i] || S.road[i] ? cellAt(cell.transit, i) : 0;
   }
   return 0;
 }
@@ -99,7 +119,7 @@ function drawMap() {
         else if (S.type[i] || S.road[i]) c = [196, 196, 188];
       } else {
         if (S.type[i] || S.road[i]) c = [222, 221, 212];
-        const v = layerValue(i);
+        const v = layerValue(i, layer);
         if (v > 0) c = c.map((q, k) => q + (ink[k] - q) * (0.12 + v * 0.88));
       }
     }
@@ -145,13 +165,17 @@ function drawMap() {
   c.strokeStyle = '#14201b';
   c.lineWidth = 1.2 * d;
   c.stroke();
-  const l = LAYERS.find(q => q[0] === layer);
-  $('mapKey').innerHTML =
-    layer === 'build'
-      ? 'Homes run from peach to deep red as they get taller. Offices are blue, industry purple and landmarks yellow.'
-      : layer === 'guard'
-        ? '<b class="dot" style="background:#2e8b3d"></b>Green belt <b class="dot" style="background:#105c6e"></b>Nature reserve <b class="dot" style="background:#8a5a2b"></b>Conservation area'
-        : `<span class="ramp">${l[2]} <i style="background:linear-gradient(90deg,#efeee6,rgb(${ink}))"></i> ${l[3]}</span>`;
+  $('mapKey').innerHTML = layerKey(layer);
+  $('toLens').hidden = layer === 'build';
+}
+/* the key to a layer's colours */
+function layerKey(k) {
+  const l = LAYERS.find(q => q[0] === k);
+  return k === 'build'
+    ? 'Homes run from peach to deep red as they get taller. Offices are blue, industry purple and landmarks yellow.'
+    : k === 'guard'
+      ? '<b class="dot" style="background:#2e8b3d"></b>Green belt <b class="dot" style="background:#105c6e"></b>Nature reserve <b class="dot" style="background:#8a5a2b"></b>Conservation area'
+      : `<span class="ramp">${l[2]} <i style="background:linear-gradient(90deg,#efeee6,rgb(${TINT[k]}))"></i> ${l[3]}</span>`;
 }
 
 /* ---------- charts: one measure each, tap or hover to read a year ---------- */
@@ -198,6 +222,7 @@ const TABS = {
       `<p>${plural(S.pop, 'person', 'people')} and ${plural(S.jobs, 'job')} across ${plural(S.cen.length, 'district')}, in the ${ERA[S.era].toLowerCase()}.</p>` +
       `<canvas id="mini" role="img" aria-label="Map of the whole region. Tap a spot to go there."></canvas><p class="key" id="mapKey"></p><p class="key">Tap the map to go there.</p>` +
       `<div class="chips" id="layers">${LAYERS.map(l => `<button data-layer="${l[0]}" aria-pressed="${l[0] === layer}">${l[1]}</button>`).join('')}</div>` +
+      `<div class="row"><button id="toLens" hidden>Show on the city</button></div>` +
       h3('At a glance') +
       facts([
         ['Happiness', pct(W.happy)],
@@ -404,6 +429,9 @@ $('page').onclick = e => {
     layer = b.dataset.layer;
     press($('layers'), b);
     drawMap();
+  } else if (b && b.id === 'toLens') {
+    $('dLog').close();
+    setLens(layer);
   } else if (b && b.dataset.go) {
     const [x, y, z] = b.dataset.go.split(',').map(Number);
     $('dLog').close();
