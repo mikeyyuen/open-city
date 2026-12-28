@@ -6,11 +6,12 @@ A self-running isometric city builder. You don't place anything: the city founds
 
 ## What it does
 
-- **Grows by itself** on a 320 x 320 tile map: districts, streets, boulevards, railways, farms, ports, airports, a spaceport and planned new towns
+- **Grows by itself** on a 320 x 320 tile map: districts, streets, boulevards, railways, farms, ports, airports, spaceports and planned new towns
 - **Simulates its people**: ages, births, schooling, health, work, crime, pollution and happiness, neighbourhood by neighbourhood. The council builds schools, hospitals, libraries and police stations where they are needed most
 - **Runs on services and money**: power, water, sewers, rubbish, food, taxes, trade with six cities off the map, visitors, booms and slumps
 - **Has politics**: elections every five years, six parties, and laws that change how the city grows, from a clean air act to a green belt
-- **Gets about**: commuters fill the streets, busy ones are widened, and trams, metro, elevated railways and maglev lines follow
+- **Gets about**: commuters fill the streets, busy ones are widened, and trams, metro, elevated railways and maglev lines follow. Later come dual carriageways, and motorways with three lanes each way
+- **Flies**: airports are noisy, and clear the homes round them. Bigger ones, planned with their own roads and stations, take the passengers from the old, which close. In the end a starport takes long-range starships
 - **Plans itself**: industrial estates behind tree belts, nature reserves, a conservation area, listed old works
 - **Shows its age**: nine eras from Settlement to Interstellar, with Victorian, art deco, modernist, high-tech and green buildings from the years they went up in
 - **Builds great works** over many years, from an exhibition palace to a ring around the world
@@ -26,7 +27,7 @@ There is no build step and nothing to install. Open `index.html` in a browser, o
 
 ## Tests
 
-`tests/` looks for visual glitches. It opens the game in a headless browser, grows a handful of cities, and probes each one: ground or water showing through roads, things in the air drawn beyond the edge of the map, ships over land, vehicles inside one another, buildings with no picture, names under the controls, and so on. It needs Node and Playwright, which the game itself does not.
+`tests/` looks for visual glitches. It opens the game in a headless browser, grows a handful of cities, and probes each one: ground or water showing through roads, things in the air drawn beyond the edge of the map, ships over land, vehicles inside one another, traffic jams on the wide roads, ships and aircraft drawn inside out, buildings with no picture, names under the controls, and so on. It needs Node and Playwright, which the game itself does not.
 
 ```
 npm install

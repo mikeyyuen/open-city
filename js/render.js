@@ -162,10 +162,10 @@ function collectMovers() {
   const bk = new Map(),
     v = view;
   if (v.far && cam.z <= 0.16) return bk;
-  const add = (m, a, b) => {
+  const add = (m, a, b, r = 0) => {
     const sx = (a - b) * HW,
       sy = (a + b) * HH;
-    if (sx < v.L - 80 || sx > v.R + 80 || sy < v.T - 60 || sy > v.B + 80) return;
+    if (sx < v.L - 80 - r || sx > v.R + 80 + r || sy < v.T - 60 - r || sy > v.B + 80 + r) return;
     const s = Math.floor(a) + Math.floor(b),
       l = bk.get(s);
     l ? l.push(m) : bk.set(s, [m]);
@@ -176,12 +176,14 @@ function collectMovers() {
     add(m, m.a, m.b);
   }
   for (const m of trainCars()) add(m, m.a, m.b);
-  jets.forEach((J, k) => {
-    if (J && J.a && J.a.z < 1 && S.airs[k]) {
-      const [a, b] = jp(S.airs[k], J.a);
-      add({ jet: 1, a, b, ax: S.airs[k].ax }, a, b);
+  strips().forEach((P, k) => {
+    const J = jets[k];
+    if (J && J.a && J.a.z < 1) {
+      const [a, b] = jp(P, J.a);
+      add({ jet: 1, a, b, ax: P.ax, v: J.v | 0, sc: jetSize(P), f: jetFade(P, J.a) }, a, b);
     }
   });
+  if (vessel && vessel.z < 1 && vessel.a != null) add({ vessel, a: vessel.a, b: vessel.b }, vessel.a, vessel.b, 160);
   if (!calm) for (const m of boatsF) if (m && m.f) add(m, m.a, m.b);
   for (const q of ships)
     if (q.pos) {
@@ -520,37 +522,25 @@ function drawAir(ms) {
   drawBirds(ms);
   if (plane) {
     X.globalAlpha = aloft(plane.x, plane.y, 290);
-    if (X.globalAlpha > 0) jet(plane.x, plane.y, 260, 0, 1);
+    if (X.globalAlpha > 0) jet(plane.x, plane.y, 260, 0, 1, plane.c | 0);
     X.globalAlpha = 1;
   }
 }
 function balloon(b, ms) {
   const [x, y] = scr(b.x, b.y),
-    z = y - b.z - Math.sin(ms / 2600 + b.c) * 7;
+    z = b.z + Math.sin(ms / 2600 + b.c) * 7;
   /* one that is let go over the city, at a fiesta, is not suddenly there */
-  const fade = aloft(b.x, b.y, b.z + 24) * (1 - night / 0.6) * clamp((b.t || 0) / 2, 0, 1);
-  if (fade <= 0 || !see(x, y, b.z + 40)) return;
+  const fade = aloft(b.x, b.y, b.z + 50) * (1 - night / 0.6) * clamp((b.t || 0) / 2, 0, 1);
+  if (fade <= 0 || !see(x, y, b.z + 60)) return;
   X.globalAlpha = fade;
-  X.fillStyle = '#0a2a4022';
-  X.beginPath();
-  X.ellipse(x, y, 12, 5, 0, 0, 7);
-  X.fill();
-  X.fillStyle = PAINT[b.c];
-  X.beginPath();
-  X.arc(x, z, 15, Math.PI * 0.9, Math.PI * 0.1);
-  X.quadraticCurveTo(x + 11, z + 13, x + 3, z + 20);
-  X.lineTo(x - 3, z + 20);
-  X.quadraticCurveTo(x - 11, z + 13, x - 14.3, z + 4);
-  X.fill();
-  X.fillStyle = '#ffffffb0';
-  X.beginPath();
-  X.ellipse(x, z, 5, 15, 0, Math.PI, 0);
-  X.quadraticCurveTo(x + 4, z + 13, x + 1, z + 20);
-  X.lineTo(x - 1, z + 20);
-  X.quadraticCurveTo(x - 4, z + 13, x - 5, z);
-  X.fill();
-  X.fillStyle = '#7a5236';
-  X.fillRect(x - 3, z + 24, 6, 5);
+  flyCraft('balloon', b.c, b.x, b.y, z, 1, 0);
+  /* the burner is lit now and then */
+  if (Math.sin(ms / 900 + b.c * 2) > 0.75) {
+    X.fillStyle = '#ffb040';
+    X.beginPath();
+    X.ellipse(x, y - z - 9, 1.3, 2.8, 0, 0, 7);
+    X.fill();
+  }
   X.globalAlpha = 1;
 }
 function drawSelection() {

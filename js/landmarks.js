@@ -474,32 +474,13 @@ function mark(g, k) {
     );
   }
   if (k === 23) {
-    c.save();
-    c.translate(g.ox, g.oy + 12);
-    c.rotate(0.464);
-    c.scale(0.6, 0.6);
-    c.fillStyle = '#0a2a4030';
-    c.beginPath();
-    c.ellipse(3, 6, 24, 6, 0, 0, 7);
-    c.fill();
-    c.fillStyle = T(g, '#ffffff');
-    c.beginPath();
-    c.ellipse(0, 0, 24, 3.6, 0, 0, 7);
-    c.moveTo(6, 0);
-    c.lineTo(-8, -22);
-    c.lineTo(-13, -22);
-    c.lineTo(-5, 0);
-    c.lineTo(-11, 17);
-    c.lineTo(-6, 17);
-    c.fill();
-    c.fillStyle = T(g, '#2f5fa8');
-    c.beginPath();
-    c.moveTo(-15, -1);
-    c.lineTo(-25, -11);
-    c.lineTo(-28, -11);
-    c.lineTo(-23, 0);
-    c.fill();
-    c.restore();
+    /* on its stand, nose in to the terminal */
+    const p = craft('airliner', 1, 2, g.n),
+      z = 0.72;
+    c.globalAlpha = 0.24;
+    c.drawImage(p.sh, g.ox + p.x * z, g.oy + 12 + p.y * z, p.w * z, p.h * z);
+    c.globalAlpha = 1;
+    c.drawImage(p.c, g.ox + p.x * z, g.oy + 12 + p.y * z, p.w * z, p.h * z);
   }
   if (k === 24) {
     box(g, 0, 0, 1, 1, 0, 15, '#e3e8e8');

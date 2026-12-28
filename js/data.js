@@ -228,6 +228,6 @@ const LMN = (k, h) =>
             ? `${S.name} Cathedral`
             : k === 11
               ? `University of ${S.name}`
-              : k === 24
+              : k === 24 || k === 73
                 ? `${S.name} Airport`
                 : '';

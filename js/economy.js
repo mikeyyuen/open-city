@@ -176,11 +176,11 @@ function tourism() {
   let kinds = 0,
     sights = 0;
   for (let k = 0; k < 100; k++)
-    if (sites[k].length && !(k > 19 && k < 33) && !(k > 36 && k < 74)) {
+    if (sites[k].length && !(k > 19 && k < 33) && !(k > 36 && k < 80)) {
       kinds++;
       sights += Math.min(3, sites[k].length) * (k >= 80 ? 9 : 1);
     }
-  const ways = 400 + S.hw.length * 6000 + (S.rail.length > 12 ? 20000 : 0) + S.ports.length * 25000 + S.airs.length * 70000 + S.pads.length * 9000;
+  const ways = 400 + S.hw.length * 6000 + (S.rail.length > 12 ? 20000 : 0) + S.ports.length * 25000 + airWorth() * 70000 + S.pads.length * 9000;
   const pull =
     (sights * 420 + kinds * 300) * (1 + Math.min(1.5, S.pop / 200000)) * (0.6 + (S.wel.happy || 0.5)) * (1.2 - (S.wel.crime || 0)) * (law('visit') ? 1.3 : 1);
   S.guests = Math.round(Math.min(ways, S.pop > 300 ? pull : 0));
@@ -221,7 +221,7 @@ function econ() {
   const wEx = Math.max(0, goods) + Math.max(0, food) + tech,
     wIm = Math.max(0, -goods) + Math.max(0, -food) + fuel;
   const cap =
-    (1500 + S.hw.length * 12000 + (S.rail.length > 12 ? 25000 : 0) + S.ports.length * 90000 * (knows('boxes') ? 1.3 : 1) + S.airs.length * 8000) *
+    (1500 + S.hw.length * 12000 + (S.rail.length > 12 ? 25000 : 0) + S.ports.length * 90000 * (knows('boxes') ? 1.3 : 1) + airWorth() * 8000) *
     (knows('sats') ? 1.15 : 1) *
     (knows('telegraph') ? 1.05 : 1) *
     S.deal;

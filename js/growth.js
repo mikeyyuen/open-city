@@ -115,7 +115,7 @@ function build() {
     gate = [0, 60, 450, 4000, 20000, 100000][L];
   if (L > 2 && keepOut(i)) return;
   /* most buildings are pulled down and replaced in the end; about a third are looked after */
-  if (year() - S.yr[i] > 90 && hash(x, y, 14) > 0.35 && !keepOut(i) && R() < 0.012) return put(i, t, L);
+  if (year() - S.yr[i] > 90 && hash(x, y, 14) > 0.35 && !keepOut(i) && R() < 0.012) return put(i, t === RES && S.plan && nu[i] ? COM : t, L);
   if (L < 6 && v + R() * 0.12 > need && S.pop > gate && avg >= L - 1.1 && R() < 0.3 * S.gr * S.pace) {
     let k = t;
     const w = choose(i);
@@ -133,7 +133,7 @@ function newCentre() {
       const x = i % N,
         y = (i / N) | 0,
         d = nearest(x, y)[1];
-      if (d < 11) continue;
+      if (d < 11 || nu[i]) continue;
       let n = 0;
       for (const [a, c] of DIR) if (roadAt(x + a, y + c)) n++;
       const s = n + R() * 2 - Math.abs(d - 16) * 0.12;
@@ -151,7 +151,7 @@ function village() {
   for (let k = 0; k < 160; k++) {
     const x = (R() * N) | 0,
       y = (R() * N) | 0;
-    if (!landAt(x, y) || S.road[id(x, y)] || S.type[id(x, y)] === MARK || !buildable(x - 6, y - 6) || !buildable(x + 6, y + 6)) continue;
+    if (!landAt(x, y) || nu[id(x, y)] || S.road[id(x, y)] || S.type[id(x, y)] === MARK || !buildable(x - 6, y - 6) || !buildable(x + 6, y + 6)) continue;
     const d = nearest(x, y)[1];
     if (d < 18 || d > 48) continue;
     let l = 0,
@@ -220,7 +220,6 @@ function tick() {
       S.done.push('rail');
       railway();
     }
-    if (S.t % 60 === 0 && S.airs.length < 3 && S.pop > [20000, 150000, 450000][S.airs.length]) airport(S.airs.length ? 15 : 11);
     /* every district of any age has its own chapel */
     const c = S.cen[(R() * S.cen.length) | 0];
     if (!c.civ && c !== S.cen[0] && S.t - c.t > 240 && R() < 0.4 && civic(c, 0)) c.civ = 1;

@@ -21,6 +21,9 @@ For whoever picks this up next. Work happens on `next`; `main` is the live site.
 - Two more eras, Orbital and Interstellar.
 - **Maps**: strait, delta, crater and desert river join the first five. `dry` marks the desert, which keeps its sand and has no snow.
 - **Outside world** (`world.js`): the six cities grow, sign pacts and put up tariffs. Ferries. Ticker gossip, which is never logged.
+- **Wide roads** (`ways.js`): dual carriageways (class 5) between busy districts and motorways (class 6) in place of trunk roads, from the Modern age on. `widerRoads()` builds them.
+- **Airports and spaceports** (`hubs.js`): layouts in `HUB`, noise in `hubNoise()` and `hush()`, passengers shared out by `market()`, closures by `closures()`, roads and lines by `linkUp()`. The starport and its starship live here too.
+- **Craft** (`craft.js`): ships, aircraft and spacecraft are small solid models, turned, lit and drawn once per heading. `texture.js` draws the faint grain on grass, sand, paving, tarmac and shallow water.
 
 ## In progress
 
@@ -53,6 +56,9 @@ For whoever picks this up next. Work happens on `next`; `main` is the live site.
 - `pictures`, `farLayers`: every building has a picture, by day and night, that is not cut off by the box it is drawn in or by the layer it is baked into when seen from far off.
 - `missingInFrame`: no building goes missing in the first frame of night or of a new season.
 - `frames`: every zoom, day and night, summer and winter: nothing throws, the canvas is left as it was found, names do not overlap or sit under the controls.
+- `wideRoads`: carriageways come in pairs, run opposite ways and lead somewhere; nobody drives the wrong way, and traffic does not lock solid.
+- `hubSites`: airports and spaceports are whole, reached by road, and get no new homes under the noise.
+- `models`: the nearest face of every ship and aircraft is the one that is seen, at a third of the headings.
 - `standing`: nothing built in the water, on a hill, on a road or in the mist.
 
 When a probe finds something, check it against a magnified screenshot before believing it. A new probe should be shown to fail first: break the thing it guards (make `aloft()` return 1, say) and see that it notices.
@@ -64,7 +70,9 @@ When a probe finds something, check it against a magnified screenshot before bel
 - Anything that flies is drawn over the mist at the map's edge, so it must fade through that mist itself: multiply its alpha by `aloft(x, y, z)` (or `aloftAt()` for a point on the canvas). Rockets and the lift to orbit are the exceptions.
 - A sea lane that gets a bridge across it is re-routed by `relane()`. If there is no other way out, the port's ships come only as far as the bridge, lie at anchor and go back (`seaway`).
 - A car stuck at the head of a queue for ten seconds fades out. It must not push through: that is two cars drawn inside one another.
-
+- A wide road is two tiles across with one one-way carriageway on each, driving on the left. `S.way` holds the headings allowed on a tile as bits, and 0 means a junction box or an end, where any turn goes. Ask `mayGo()` before sending anything from one tile to the next.
+- All the lanes of a wide road end in one ordinary street, so few cars set out towards an end, most drivers at a box take the way out, and `queues` thins the traffic when too much of it stands still. Without all three the ends lock solid.
+- Faces of a model are ordered by `inOrder()`, which compares two faces where they overlap on the screen. Sorting by the distance of a face's middle paints a ship's side over its bridge.
 - Bump the `?v=` number on every script and the stylesheet in `index.html` when publishing, so browsers do not mix old and new files.
 - `R()` is the seeded generator for the simulation. Use `rnd()` for anything that is only visual.
 - `S` is the whole saved city. New fields need a default in `defaults()` in `state.js`, because older saves will not have them.

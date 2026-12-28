@@ -304,7 +304,7 @@ let spritePx = 0,
    pixels back also gives, for every 12-pixel strip, the span the sprite touches (ext) and the span it fills
    solidly (occ), which is what lets the near view skip buildings hidden behind others. */
 const scratch = document.createElement('canvas');
-scratch.width = 480;
+scratch.width = 600;
 scratch.height = 1200;
 const scx = scratch.getContext('2d', { willReadFrequently: true });
 function trim(W2, H2) {
@@ -374,7 +374,7 @@ function sprite(key, H, n, draw, force, W2 = 72) {
   if (!force && spent > 7) return sprites.get(k + ((season + 3) % 4)) || sprites.get(k + (wh ? 'a' : 'w')) || null;
   const t0 = performance.now(),
     oy = H + 10,
-    H2 = H + (W2 > 150 ? 60 : 42);
+    H2 = H + (W2 > 250 ? 90 : W2 > 150 ? 60 : 42);
   if (scratch.height < H2 * SP) scratch.height = H2 * SP;
   scx.setTransform(1, 0, 0, 1, 0, 0);
   scx.globalAlpha = 1;

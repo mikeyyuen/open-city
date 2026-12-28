@@ -102,7 +102,7 @@ function council() {
         ...loc(q)
       );
   }
-  if (er >= 5 && !S.done.includes('sp') && mk(100000, spaceport, 'The spaceport opens: rockets will fly from here.')) S.done.push('sp');
+  hubs(mk);
   if (er >= 7 && S.el == null) {
     const q = mk(400000, () => big(59), 'A space elevator rises beyond the clouds.');
     if (q) S.el = q - 1;
@@ -110,13 +110,9 @@ function council() {
   if (er >= 6 && S.t % 60 === 0 && (S.mgN | 0) < 3) {
     const k = (S.mgN = (S.mgN | 0) + 1),
       c0 = S.cen[0],
-      a = S.airs[0],
+      a = S.airs.reduce((m, P) => (m && m.g >= P.g ? m : P), null),
       fc = S.cen.reduce((m, c) => (Math.hypot(c.x - c0.x, c.y - c0.y) > Math.hypot(m.x - c0.x, m.y - c0.y) ? c : m), c0);
-    const tg = [
-      S.lz != null && [S.lz % N, (S.lz / N) | 0, 'the spaceport'],
-      a && [a.ax ? a.x + 3 : a.x + 5, a.ax ? a.y + 5 : a.y + 3, 'the airport'],
-      [fc.x, fc.y, fc.n]
-    ].filter(Boolean)[k - 1];
+    const tg = [S.lz != null && [S.lz % N, (S.lz / N) | 0, 'the spaceport'], a && [a.gt[0], a.gt[1], 'the airport'], [fc.x, fc.y, fc.n]].filter(Boolean)[k - 1];
     if (tg && mk(60000, () => maglev(tg[0], tg[1]), '')) say('A maglev line glides from ' + c0.n + ' to ' + tg[2] + '.', tg[0], tg[1]);
   }
   publicServices(mk);

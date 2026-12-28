@@ -193,16 +193,18 @@ function effects(ms, see) {
   }
   for (const q of rockets) {
     const [x, y] = scr((q.i % N) + (q.land ? 0.5 : 0.42), ((q.i / N) | 0) + 0.5);
-    rkt(x, y - 6 - q.z, q.fl, q.land ? 0.8 : q.big ? 1.5 : 1, night > 0.5);
+    rkt(x, y - 4 - q.z, q.fl, q.big ? 1.25 : 1, night > 0.5, q.land ? 2 : q.big ? 1 : 0);
   }
-  jets.forEach((J, k) => {
-    if (J && J.a && J.a.z >= 1 && S.airs[k]) {
-      const [a, b] = jp(S.airs[k], J.a);
-      X.globalAlpha = aloft(a, b, J.a.z + 20);
-      if (X.globalAlpha > 0) jet(a, b, J.a.z, S.airs[k].ax, 0.75);
+  strips().forEach((P, k) => {
+    const J = jets[k];
+    if (J && J.a && J.a.z >= 1) {
+      const [a, b] = jp(P, J.a);
+      X.globalAlpha = aloft(a, b, J.a.z + 20) * jetFade(P, J.a);
+      if (X.globalAlpha > 0) jet(a, b, J.a.z, P.ax, jetSize(P), J.v | 0, 1);
       X.globalAlpha = 1;
     }
   });
+  if (vessel && vessel.z >= 1) drawVessel(vessel);
   if (cam.z > 0.45 && S.wires.length) {
     X.strokeStyle = night > 0.5 ? '#8c93b5' : '#59656b';
     X.lineWidth = 0.7;
@@ -242,51 +244,33 @@ function effects(ms, see) {
       ex = ux / d,
       ey = uy / d,
       n = night > 0.5;
-    if (f.k === 2) {
-      X.fillStyle = '#0a2a4026';
+    if (f.k === 2) flyCraft('airship', f.c, f.x, f.y, f.z, f.fx, f.fy);
+    else if (f.k === 3) flyCraft('fighter', f.c, f.x, f.y, f.z, f.fx, f.fy);
+    else if (f.k === 0) {
+      flyCraft('copter', f.c & 1, f.x, f.y, f.z, f.fx, f.fy);
+      /* the rotor: a faint disc, and two blades going round */
+      const a = ms / 40,
+        top = z - 7.6;
+      X.fillStyle = n ? 'rgba(160,175,220,.16)' : 'rgba(40,50,60,.14)';
       X.beginPath();
-      X.ellipse(x, y, 24, 8, 0, 0, 7);
-      X.fill();
-      X.fillStyle = n ? '#8c93b5' : '#e9eef0';
-      X.beginPath();
-      X.ellipse(x, z, 30, 10, Math.atan2(ey, ex) * 0.4, 0, 7);
-      X.fill();
-      X.fillStyle = PAINT[f.c];
-      X.beginPath();
-      X.ellipse(x, z + 1, 30, 3, Math.atan2(ey, ex) * 0.4, 0, 7);
-      X.fill();
-      X.fillStyle = '#39434a';
-      X.fillRect(x - 5, z + 9, 10, 3.5);
-    } else if (f.k === 0) {
-      X.fillStyle = '#0a2a4026';
-      X.beginPath();
-      X.ellipse(x, y, 6, 2.4, 0, 0, 7);
-      X.fill();
-      X.fillStyle = f.c % 2 ? '#e0483a' : '#f4f4ef';
-      X.beginPath();
-      X.ellipse(x, z, 5.5, 3, 0, 0, 7);
+      X.ellipse(x, top, 12, 6, 0, 0, 7);
       X.fill();
       X.strokeStyle = '#39434a';
-      X.lineWidth = 1;
+      X.lineWidth = 0.9;
       X.beginPath();
-      X.moveTo(x - ex * 4, z - ey * 4);
-      X.lineTo(x - ex * 11, z - ey * 11 - 1);
-      const a = ms / 40;
-      X.moveTo(x - Math.cos(a) * 9, z - 4 - Math.sin(a) * 2.5);
-      X.lineTo(x + Math.cos(a) * 9, z - 4 + Math.sin(a) * 2.5);
+      for (const q of [a, a + 1.571]) {
+        X.moveTo(x - Math.cos(q) * 12, top - Math.sin(q) * 6);
+        X.lineTo(x + Math.cos(q) * 12, top + Math.sin(q) * 6);
+      }
       X.stroke();
-    } else if (f.k === 3) jet(f.x, f.y, f.z, 0, 0.45);
-    else if (cam.z > 0.5) {
+    } else if (cam.z > 0.5) {
       X.strokeStyle = n ? 'rgba(127,227,255,.6)' : 'rgba(255,255,255,.55)';
       X.lineWidth = 1.2;
       X.beginPath();
-      X.moveTo(x, z);
-      X.lineTo(x - ex * 12, z - ey * 12);
+      X.moveTo(x, z - 3);
+      X.lineTo(x - ex * 13, z - 3 - ey * 13);
       X.stroke();
-      X.fillStyle = n ? '#bff6ff' : ['#f4f6f5', '#ffd21f', '#e0483a'][f.c % 3];
-      X.beginPath();
-      X.ellipse(x, z, 3.2, 1.8, 0, 0, 7);
-      X.fill();
+      flyCraft('drone', f.c % 3, f.x, f.y, f.z, f.fx, f.fy);
     }
   }
   X.globalAlpha = 1;

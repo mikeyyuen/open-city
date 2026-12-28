@@ -608,16 +608,38 @@ function vehicle(m, sx, sy) {
   if (m.g < 0.4) X.globalAlpha = 1;
 }
 
+/* bicycles keep off the wide roads */
+const isLane = (x, y) => isRoad(x, y) && !isWide(id(x, y));
 /* ---------- the traffic itself ---------- */
 function newCar(i) {
   const x = i % N,
     y = (i / N) | 0,
-    d = (rnd() * 4) | 0,
-    rd = S.road[i];
-  if (!isRoad(x, y) || !isRoad(x + DIR[d][0], y + DIR[d][1]) || cars.length > 990) return;
-  const trunk = rd === 2,
+    rd = S.road[i],
+    fw = rd > 4 ? flowOf(i) : -1,
+    d = fw < 0 ? (rnd() * 4) | 0 : fw;
+  if (!isRoad(x, y) || !mayGo(x, y, d) || cars.length > 990) return;
+  /* a wide road that ends not far ahead gives all its lanes to one street, so few set out towards an end */
+  if (fw >= 0 && rnd() < 0.9) {
+    let j = i,
+      k = 0;
+    while (k < 30 && S.way[j]) {
+      const f = DIR[flowOf(j)],
+        u = (j % N) + f[0],
+        v = ((j / N) | 0) + f[1];
+      if (!inn(u, v)) {
+        k = 30;
+        break;
+      }
+      j = id(u, v);
+      k++;
+    }
+    if (k < 30) return;
+  }
+  /* not where the lanes are already filling up: what comes on to a wide road has to get off it again */
+  if (fw >= 0) for (let l = 0; l < rd - 3; l++) if (lanes.has(laneKey(i, d, l)) || lanes.has(laneKey(i + DIR[d][0] + DIR[d][1] * N, d, l))) return;
+  const trunk = rd === 2 || rd === 6,
     bike = rd === 3 && rnd() < 0.3 && law('cycle'),
-    m = { x, y, d, nd: d, p: rnd() * 0.9, a: null, b: null, g: 0, s: 1, w: 0, j: 0, room: 9, q: (rnd() * 64) | 0 };
+    m = { x, y, d, nd: d, l: laneOn(i, d, (rnd() * 3) | 0), lc: 0, p: rnd() * 0.9, a: null, b: null, g: 0, s: 1, w: 0, j: 0, room: 9, q: (rnd() * 64) | 0 };
   if (bike) {
     m.bike = 1;
     m.v = 0.7 + rnd() * 0.25;
@@ -628,7 +650,7 @@ function newCar(i) {
   } else {
     const k = weighed(fleet(trunk), rnd()),
       K = VK[k],
-      l = (i << 2) | d;
+      l = laneKey(i, d, m.l);
     /* not on top of somebody who is already there */
     const head = lanes.get(l) ?? -1;
     for (let j = head; j >= 0; j = laneNext[j]) if (Math.abs(cars[j].p - m.p) < cars[j].L + K.L + 0.15) return;
@@ -638,7 +660,7 @@ function newCar(i) {
     m.c = paintOf(k, rnd());
     m.v = K.v[0] + rnd() * (K.v[1] - K.v[0]) + (trunk && K.lit ? 0.8 : 0);
     m.st = trunk ? 0.97 : K.L > 0.19 ? 0.82 : 0.72;
-    m.o = rd === 3 ? 0.17 : 0.13;
+    m.o = laneAt(i, d, m.l);
     m.L = K.L;
     /* now and then one of the emergency services is in a hurry */
     if (K.top && rnd() < 0.45) {
@@ -652,36 +674,40 @@ function newCar(i) {
 }
 /* A driver decides which way to go at the next junction before getting there, so that the way in can be
    checked for room. Nobody turns into a dead end if there is anywhere else to go. -1 means nowhere at all. */
-const through = (x, y, d) =>
-  x < 1 ||
-  y < 1 ||
-  x > N - 2 ||
-  y > N - 2 ||
-  isRoad(x + DIR[d][0], y + DIR[d][1]) ||
-  isRoad(x + DIR[(d + 1) & 3][0], y + DIR[(d + 1) & 3][1]) ||
-  isRoad(x + DIR[(d + 3) & 3][0], y + DIR[(d + 3) & 3][1]);
+const through = (x, y, d) => x < 1 || y < 1 || x > N - 2 || y > N - 2 || mayGo(x, y, d) || mayGo(x, y, (d + 1) & 3) || mayGo(x, y, (d + 3) & 3);
 const turnTo = [0, 0, 0];
 function turn(m) {
   const x = m.x + DIR[m.d][0],
-    y = m.y + DIR[m.d][1];
+    y = m.y + DIR[m.d][1],
+    here = inn(x, y) ? id(x, y) : -1,
+    f = here >= 0 && isWide(here) ? flowOf(here) : -1;
   let n = 0,
-    blind = -1;
+    blind = -1,
+    slip = -1,
+    on = 0;
   for (let k = 0; k < 3; k++) {
     const d = (m.d + (k === 2 ? 3 : k)) & 3,
       ax = x + DIR[d][0],
       ay = y + DIR[d][1];
-    if (!isRoad(ax, ay)) continue;
+    if (here < 0 || !mayGo(x, y, d)) continue;
+    /* nobody leaves a wide road from the far lane */
+    if (f === m.d && d !== f && (k === 2 ? m.l > 0 : m.l < S.road[here] - 4)) continue;
+    if (d === f) on = 1;
+    if (f < 0 && isWide(id(ax, ay)) && flowOf(id(ax, ay)) === d) slip = d;
     if (through(ax, ay, d)) turnTo[n++] = d;
     else blind = d;
   }
-  if (!n) return blind >= 0 ? blind : isRoad(m.x, m.y) ? (m.d + 2) & 3 : -1;
+  if (!n) return blind >= 0 ? blind : here >= 0 && mayGo(x, y, (m.d + 2) & 3) ? (m.d + 2) & 3 : -1;
+  if (on && rnd() < 0.93) return f;
+  /* where a wide road begins, most take it, or those coming off it have to share the streets with everybody */
+  if (slip >= 0 && rnd() < 0.9) return slip;
   if (turnTo[0] === m.d && rnd() < m.st) return m.d;
   return turnTo[(rnd() * n) | 0];
 }
 /* move along the lane, turning as decided at each tile centre; false when the road has gone from under it */
 function drive(m, dt) {
   /* never further than the room there is, however late the brakes went on */
-  m.p += Math.min(dt * m.v * m.s, Math.max(0, m.room - 0.03));
+  m.p += Math.min(dt * m.v * m.s * (S.road[id(m.x, m.y)] > 4 ? 1.35 + m.l * 0.22 : 1), Math.max(0, m.room - 0.03));
   while (m.p >= 1) {
     m.p -= 1;
     m.x += DIR[m.d][0];
@@ -689,6 +715,9 @@ function drive(m, dt) {
     /* off the edge of the map, or out of road */
     if (m.nd < 0 || m.x < 1 || m.y < 1 || m.x > N - 2 || m.y > N - 2) return false;
     m.d = m.nd;
+    /* a street has only lane 0, so whoever turns out of one into a wide road starts in the slow lane */
+    m.l = laneOn(id(m.x, m.y), m.d, m.l);
+    m.o = laneAt(id(m.x, m.y), m.d, m.l);
     m.nd = turn(m);
   }
   const dx = DIR[m.d][0],
@@ -707,6 +736,7 @@ function drive(m, dt) {
 /* Vehicles keep their distance. A lane is a tile and a heading, running from the middle of that tile to the
    middle of the next. Every frame the cars in each lane are chained together, and so are the cars making for
    each lane, so that two drivers turning into the same street from different sides do not arrive together. */
+const laneKey = (i, d, l) => ((i << 2) | d) * 3 + l;
 const lanes = new Map(),
   bound = new Map(),
   laneNext = new Int16Array(1024),
@@ -722,24 +752,67 @@ function ahead(j, next, p, k, L) {
   }
   return best;
 }
+/* is there room beside c in lane l, on this tile and on the ones before and after? */
+function laneFree(c, l) {
+  const [dx, dy] = DIR[c.d];
+  for (const s of [-1, 0, 1]) {
+    const x = c.x + dx * s,
+      y = c.y + dy * s;
+    if (!inn(x, y)) continue;
+    const i = id(x, y);
+    for (let j = lanes.get(laneKey(i, c.d, laneOn(i, c.d, l))) ?? -1; j >= 0; j = laneNext[j]) {
+      const o = cars[j];
+      if (o !== c && Math.abs(o.p + s - c.p) < o.L + c.L + (o.p + s < c.p ? 0.35 : 0.2)) return false;
+    }
+    /* and anybody about to turn into it */
+    for (let j = bound.get(laneKey(i, c.d, laneOn(i, c.d, l))) ?? -1; j >= 0; j = boundNext[j]) {
+      const o = cars[j];
+      if (o !== c && Math.abs(o.p - 1 + s - c.p) < o.L + c.L + 0.35) return false;
+    }
+  }
+  return true;
+}
 /* streets are quieter at night and fuller at either end of the working day */
 function bustle() {
   let f = 1 - 0.5 * night;
   if (sky === 0) f += 0.35 * Math.max(0, 1 - Math.abs(clock - 0.08) / 0.07, 1 - Math.abs(clock - 0.47) / 0.06);
   return f * [0, 0.45, 0.6, 0.8, 1, 1, 1, 1, 1, 1][S.era];
 }
+/* How many vehicles the roads in view have room for. A motorway holds fewer to the tile than its lanes could take,
+   because sooner or later all of them have to leave it by a single one. Counted afresh now and then. */
+/* queues: the share of the vehicles in view that are standing still, lately. From a twelfth
+   of them on fewer set out, and at over a quarter none do, until the streets have cleared a little */
+let queues = 0,
+  roomAt = 0,
+  roomN = 0;
+function roomInView() {
+  if (roomAt-- > 0) return roomN;
+  roomAt = 30;
+  roomN = 4;
+  for (const i of roads) if (inView(i % N, (i / N) | 0, 60)) roomN += S.road[i] > 4 ? 0.4 : 0.7;
+  return roomN;
+}
 function streetTraffic(dt) {
   const near = cam.z > 0.55,
     area = Math.max(1, (W * H) / (cam.z * cam.z) / 576),
-    want = calm ? 0 : near ? Math.min(340, area * 0.2 * bustle()) | 0 : Math.min(420, (S.nr / 6 + Math.sqrt(S.pop) / 3) * bustle()) | 0,
+    want = calm
+      ? 0
+      : near
+        ? Math.min(340, area * 0.2 * bustle(), roomInView() * bustle()) | 0
+        : Math.min(420, (S.nr / 6 + Math.sqrt(S.pop) / 3) * bustle()) | 0,
     m = 120;
   if (cars.length > 1000) cars.length = 1000;
+  let still = 0;
+  for (const c of cars) if (c.s < 0.1) still++;
+  const q = still / Math.max(12, cars.length);
+  /* quick to notice a jam, and slow to believe that it has gone */
+  queues += (q - queues) * Math.min(1, dt / (q > queues ? 2 : 25));
   lanes.clear();
   bound.clear();
   for (let k = 0; k < cars.length; k++) {
     const c = cars[k];
     if (c.bike) continue;
-    const l = ((c.y * N + c.x) << 2) | c.d;
+    const l = laneKey(c.y * N + c.x, c.d, c.l);
     laneNext[k] = lanes.get(l) ?? -1;
     lanes.set(l, k);
   }
@@ -749,14 +822,22 @@ function streetTraffic(dt) {
         v = cam.y + (rnd() - 0.5) * (H / cam.z + m),
         x = (u / HW + v / HH) >> 1,
         y = (v / HH - u / HW) >> 1;
-      if (inn(x, y) && S.road[id(x, y)] && rnd() < 0.12 + traffic[id(x, y)] * 0.8 + (S.road[id(x, y)] === 2 ? 0.5 : 0)) newCar(id(x, y));
+      if (
+        inn(x, y) &&
+        S.road[id(x, y)] &&
+        rnd() < 0.12 + traffic[id(x, y)] * 0.8 + (S.road[id(x, y)] === 2 ? 0.5 : isWide(id(x, y)) ? 0.4 : 0) &&
+        rnd() < 1.4 - queues * 5
+      )
+        newCar(id(x, y));
     }
   else if (roads.length) for (let k = 0; k < 4 && cars.length < want; k++) newCar(roads[(rnd() * roads.length) | 0]);
   const n = cars.length;
+  let moved = 0;
   for (let k = 0; k < n; k++) {
     const c = cars[k];
     if (c.bike || c.nd < 0) continue;
-    const t = (((c.y + DIR[c.d][1]) * N + c.x + DIR[c.d][0]) << 2) | c.nd;
+    const to = (c.y + DIR[c.d][1]) * N + c.x + DIR[c.d][0],
+      t = laneKey(to, c.nd, laneOn(to, c.nd, c.l));
     c.t = t;
     boundNext[k] = bound.get(t) ?? -1;
     bound.set(t, k);
@@ -764,7 +845,7 @@ function streetTraffic(dt) {
   for (let k = 0; k < n; k++) {
     const c = cars[k];
     if (c.bike) continue;
-    let gap = ahead(lanes.get(((c.y * N + c.x) << 2) | c.d) ?? -1, laneNext, c.p, k, c.L);
+    let gap = ahead(lanes.get(laneKey(c.y * N + c.x, c.d, c.l)) ?? -1, laneNext, c.p, k, c.L);
     /* held up by the one in front, in a queue, and not by the junction */
     const queued = gap < 0.06;
     if (c.nd >= 0) {
@@ -772,6 +853,17 @@ function streetTraffic(dt) {
       if (gap > 1) gap = ahead(lanes.get(c.t) ?? -1, laneNext, c.p - 1, -1, c.L);
       /* and near the junction, does somebody else get to that street first? */
       if (c.p > 0.45) gap = Math.min(gap, ahead(bound.get(c.t) ?? -1, boundNext, c.p, k, c.L));
+    }
+    /* on a wide road: pull out to pass, and back in again later. One driver a frame, so that no two take the same gap, and never going into a bend */
+    if ((c.lc -= dt) <= 0 && !moved && c.nd === c.d && c.p < 0.8 && isWide(c.y * N + c.x)) {
+      const to = gap < 0.5 ? c.l + 1 : c.l > 0 && rnd() < dt * 0.25 ? c.l - 1 : c.l;
+      if (to !== c.l && laneOn(c.y * N + c.x, c.d, to) === to && laneFree(c, to)) {
+        c.l = to;
+        c.o = laneAt(c.y * N + c.x, c.d, to);
+        c.lc = 1.6;
+        moved = 1;
+        c.nd = turn(c);
+      }
     }
     let aim = clamp((gap - 0.05) / 0.22, 0, 1);
     c.room = gap;
@@ -797,7 +889,7 @@ function streetTraffic(dt) {
       continue;
     }
     c.g += dt;
-    if ((c.bike ? step(c, isRoad, dt) : drive(c, dt)) && (!near || inView(c.x, c.y, m))) cars[keep++] = c;
+    if ((c.bike ? step(c, isLane, dt) : drive(c, dt)) && (!near || inView(c.x, c.y, m))) cars[keep++] = c;
   }
   cars.length = Math.min(keep, want + 60);
 }
