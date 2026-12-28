@@ -85,6 +85,7 @@ function bake(c, j, q) {
     return;
   }
   const n = j === 2;
+  l.flat = [];
   let top = c.Y + CS * 24;
   if (n)
     for (let y = 0; y < CS; y++)
@@ -108,6 +109,10 @@ function bake(c, j, q) {
         const m = magSprite(i, n, 1);
         g.drawImage(m.c, a - m.ox, b - m.oy, m.w, m.h);
         top = Math.min(top, b - 40);
+      }
+      if (isFlat(i)) {
+        l.flat.push(i);
+        if (S.vr[i] !== 23) continue;
       }
       const p = thing(i, n, 1);
       if (!p) continue;

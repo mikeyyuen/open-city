@@ -441,7 +441,8 @@ function mark(g, k) {
           c.fill();
         }
   }
-  if (k === 22 || k === 23) {
+  /* a stand (23) has the same apron, but it is laid with the rest of the paving: see paving() */
+  if (k === 22) {
     poly(
       g,
       [
@@ -1146,6 +1147,11 @@ function bspr(i, n, f) {
   if (key >= 0 && q && inSeason(q)) fastB[key] = q;
   return q;
 }
+/* Runways, taxiways, aprons and landing fields lie flat, and what moves over them is longer than a tile. They are
+   drawn before anything that stands or moves, or the next tile along would be painted over a plane's nose. */
+const FLAT = new Set([20, 21, 22, 23, 64, 65, 76]);
+const isFlat = i => S.type[i] === MARK && FLAT.has(S.vr[i]) && !(wip.size && wip.get(i));
+const paving = (i, n, f) => (S.vr[i] === 23 ? sprite('b' + MARK + S.lvl[i] + '_22', HT(MARK, S.lvl[i], 22), n, drawB(MARK, S.lvl[i], 22), f) : bspr(i, n, f));
 function tspr(k, n, f) {
   const hit = fastT[k * 2 + (n ? 1 : 0)];
   if (fresh(hit)) return hit;

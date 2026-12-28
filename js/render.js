@@ -226,7 +226,6 @@ function collectMovers() {
 
 /* far zoom: baked object layers, a few refreshed each frame */
 function drawFar(ms, movs) {
-  for (const l of movs.values()) for (const m of l) mover(m, see);
   const q = Math.min(view.want, 1.2),
     need = [],
     old = [];
@@ -251,6 +250,17 @@ function drawFar(ms, movs) {
       bake(c, j, q);
     }
   }
+  /* first the paving of the airfields, then what moves, and then all that stands */
+  for (const c of view.vis)
+    for (const j of [1, 2]) {
+      const f = !c.deep && c.lay[j] && c.lay[j].flat;
+      if (!f || !f.length || (j === 1 ? night >= 1 : night <= 0)) continue;
+      for (const i of f) {
+        const p = isFlat(i) && paving(i, j - 1, 1);
+        if (p) blit(p, ...scr(i % N, (i / N) | 0), j === 2 ? night : 1);
+      }
+    }
+  for (const l of movs.values()) for (const m of l) mover(m, see);
   for (const c of view.vis) {
     if (c.deep) continue;
     if (night < 1 && c.lay[1]) put2(c, 1);
@@ -358,13 +368,24 @@ function drawNear(ms, movs) {
         if (q && !magD[i] && !stn[i]) {
           /* sails, blades and the big wheel turn outside their pictures, so those are never taken as hidden */
           if (!(t === MARK && (S.vr[i] === 1 || S.vr[i] === 3 || S.vr[i] === 8)) && hidden(q, sx, sy, s0, n)) continue;
-          cover(q, sx, sy, s0, n);
+          /* paving is under everything, so it hides nothing */
+          if (!isFlat(i)) cover(q, sx, sy, s0, n);
         }
       }
       drawList.push(it);
     }
   }
   let k = drawList.length - 1;
+  for (let j = k; j >= 0; j--) {
+    const it = drawList[j];
+    if (it.t !== MARK || it.grow || hill[it.i] || !isFlat(it.i)) continue;
+    const stand = S.vr[it.i] === 23,
+      D = stand ? night < 1 && paving(it.i, 0) : it.D,
+      n = stand ? night > 0 && paving(it.i, 1) : it.n;
+    if (D) blit(D, it.sx, it.sy, 1);
+    if (n) blit(n, it.sx, it.sy, D ? night : 1);
+    it.laid = !stand;
+  }
   for (let s = d0; s <= d1; s++) {
     for (; k >= 0 && drawList[k].s === s; k--) drawTile(drawList[k], ms, dark);
     const l = movs.get(s);
@@ -388,6 +409,7 @@ function drawTile(it, ms, dark) {
     return;
   }
   if (it.grow) return rising(i, sx, sy, it.grow, ms, dark);
+  if (it.laid) return;
   if (it.D) blit(it.D, sx, sy, 1);
   if (it.n) blit(it.n, sx, sy, it.D ? night : 1);
   if (t === MARK) {
