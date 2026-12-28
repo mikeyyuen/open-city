@@ -29,8 +29,23 @@ const LAYERS = [
   ['crime', 'Crime', 'safe', 'troubled'],
   ['traffic', 'Traffic', 'quiet', 'jammed'],
   ['transit', 'Public transport', 'none nearby', 'on the doorstep'],
+  ['air', 'Air rights', '', ''],
   ['guard', 'Protected land', '', '']
 ];
+/* layers of plain categories: a colour and a name each, and which one a tile is in, counting from 1 */
+const SORTS = {
+  guard: [
+    ['#2e8b3d', 'Green belt'],
+    ['#105c6e', 'Nature reserve'],
+    ['#8a5a2b', 'Conservation area']
+  ],
+  air: [
+    ['#8a5a2b', 'Sold, stays low'],
+    ['#2f5fa8', 'Bought, or merged plots'],
+    ['#e0a92e', 'Storeys to sell']
+  ]
+};
+const sortOf = (k, i) => (k === 'air' ? airState(i) : belt[i] === 1 ? 1 : belt[i] === 2 ? 2 : keepOut(i) ? 3 : 0);
 let layer = 'build';
 const TINT = { value: [122, 62, 10], happy: [16, 92, 58], poll: [84, 40, 110], crime: [140, 24, 36], traffic: [150, 60, 0], transit: [18, 70, 140] };
 const HOME = [0, [246, 205, 170], [240, 170, 140], [225, 130, 110], [200, 95, 90], [170, 60, 80], [120, 30, 70]];
@@ -41,7 +56,7 @@ function mapColour(i) {
   if (hill[i]) return hm[i] > 0.09 ? [240, 244, 248] : [150, 150, 140];
   switch (S.type[i]) {
     case RES:
-      return HOME[S.lvl[i]];
+      return HOME[lvlOf(i)];
     case COM:
       return [63, 130, 200];
     case IND:
@@ -112,10 +127,9 @@ function drawMap() {
     if (layer === 'build') c = mapColour(i);
     else {
       c = water[i] && !S.road[i] ? [203, 222, 227] : hill[i] ? [214, 216, 210] : [240, 240, 234];
-      if (layer === 'guard') {
-        if (belt[i] === 1) c = [46, 139, 61];
-        else if (belt[i] === 2) c = [16, 92, 110];
-        else if (keepOut(i)) c = [138, 90, 43];
+      if (SORTS[layer]) {
+        const s = sortOf(layer, i);
+        if (s) c = rgb(SORTS[layer][s - 1][0]);
         else if (S.type[i] || S.road[i]) c = [196, 196, 188];
       } else {
         if (S.type[i] || S.road[i]) c = [222, 221, 212];
@@ -173,8 +187,8 @@ function layerKey(k) {
   const l = LAYERS.find(q => q[0] === k);
   return k === 'build'
     ? 'Homes run from peach to deep red as they get taller. Offices are blue, industry purple and landmarks yellow.'
-    : k === 'guard'
-      ? '<b class="dot" style="background:#2e8b3d"></b>Green belt <b class="dot" style="background:#105c6e"></b>Nature reserve <b class="dot" style="background:#8a5a2b"></b>Conservation area'
+    : SORTS[k]
+      ? SORTS[k].map(([c, n]) => `<span class="key"><b class="dot" style="background:${c}"></b>${n}</span> `).join('')
       : `<span class="ramp">${l[2]} <i style="background:linear-gradient(90deg,#efeee6,rgb(${TINT[k]}))"></i> ${l[3]}</span>`;
 }
 

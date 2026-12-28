@@ -195,8 +195,9 @@ h1 {
   margin: 4px 10px 5px;
   font-size: 14px;
 }
-#lensKey .dot:not(:first-child) {
-  margin-left: 10px;
+.key {
+  display: inline-block;
+  margin-right: 10px;
 }
 #info {
   flex-basis: 100%;

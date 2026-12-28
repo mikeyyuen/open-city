@@ -215,7 +215,7 @@ function movers(dt) {
     f.y += (dy / d) * f.v * dt;
     f.fx = dx / d;
     f.fy = dy / d;
-    if (f.k === 3 && puffs.length < 300 && rnd() < dt * 16) {
+    if (f.k === 3 && puffs.length < 300 && rnd() < dt * 16 && aloft(f.x, f.y, f.z + 12) > 0.9) {
       const [x, y] = scr(f.x, f.y, f.z);
       puffs.push({ x, y, l: 0.9, c: ['#e0483a', '#f4f4ef', '#2f5fa8'][f.c % 3] });
     }

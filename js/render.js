@@ -279,10 +279,10 @@ function drawFar(ms, movs) {
 const hzT = new Float32Array(2048),
   hzB = new Float32Array(2048);
 let drawList = [];
-function hidden(s, sx, sy, s0, n) {
+function hidden(s, sx, sy, s0, n, from = 0, to = s.ext.length) {
   const e = s.ext,
     k0 = ((sx - s.half) / 12 - s0) | 0;
-  for (let k = 0; k < e.length; k += 2) {
+  for (let k = from; k < to; k += 2) {
     if (e[k] > e[k + 1]) continue;
     const j = k0 + (k >> 1);
     if (j < 0 || j >= n) continue;
@@ -292,10 +292,10 @@ function hidden(s, sx, sy, s0, n) {
   }
   return true;
 }
-function cover(s, sx, sy, s0, n) {
+function cover(s, sx, sy, s0, n, from = 0, to = s.occ.length) {
   const o = s.occ,
     k0 = ((sx - s.half) / 12 - s0) | 0;
-  for (let k = 0; k < o.length; k += 2) {
+  for (let k = from; k < to; k += 2) {
     if (o[k] >= o[k + 1]) continue;
     const j = k0 + (k >> 1);
     if (j < 0 || j >= n) continue;
@@ -351,8 +351,14 @@ function drawNear(ms, movs) {
       }
       const sx = e * HW,
         it = { i, s, sx, sy, t, D: null, n: null, grow: 0 };
+      const big = lotAt(i);
+      if (big) {
+        if (!(it.sl = lotSlice(big, i))) continue;
+        /* a tower on several plots is placed by its back corner */
+        [it.sx, it.sy] = scr(big.x, big.y);
+      }
       if (t && !hill[i]) {
-        const p = (ms - bornT[i]) / (S.lvl[i] > 2 && t < 3 ? 2600 : 900);
+        const p = (ms - bornT[i]) / (S.lvl[i] === LOT ? 5200 : S.lvl[i] > 2 && t < 3 ? 2600 : 900);
         if (p < 1 && p >= 0 && !calm && !(t === MARK && S.vr[i] > 99)) {
           it.grow = p || 1e-4;
           drawList.push(it);
@@ -366,7 +372,13 @@ function drawNear(ms, movs) {
         if (!it.n && night >= 1) it.D = thing(i, 0);
         else if (!it.D && night <= 0) it.n = thing(i, 1);
         const q = it.n || it.D;
-        if (q && !magD[i] && !stn[i]) {
+        if (q && big) {
+          const at = c => clamp(((q.half + c * HW) / 12) | 0, 0, q.ext.length / 2) * 2,
+            a = at(it.sl[0]),
+            b = at(it.sl[1]);
+          if (hidden(q, it.sx, it.sy, s0, n, a, b)) continue;
+          cover(q, it.sx, it.sy, s0, n, a, b);
+        } else if (q && !magD[i] && !stn[i]) {
           /* sails, blades and the big wheel turn outside their pictures, so those are never taken as hidden */
           if (!(t === MARK && (S.vr[i] === 1 || S.vr[i] === 3 || S.vr[i] === 8)) && hidden(q, sx, sy, s0, n)) continue;
           /* paving is under everything, so it hides nothing */
@@ -409,8 +421,17 @@ function drawTile(it, ms, dark) {
     }
     return;
   }
-  if (it.grow) return rising(i, sx, sy, it.grow, ms, dark);
+  if (it.grow) return rising(i, sx, sy, it.grow, ms, dark, it.sl);
   if (it.laid) return;
+  if (it.sl) {
+    if (it.D) blitSlice(X, it.D, it.sl, sx, sy);
+    if (it.n) {
+      if (it.D) X.globalAlpha = night;
+      blitSlice(X, it.n, it.sl, sx, sy);
+      X.globalAlpha = 1;
+    }
+    return;
+  }
   if (it.D) blit(it.D, sx, sy, 1);
   if (it.n) blit(it.n, sx, sy, it.D ? night : 1);
   if (t === MARK) {
@@ -448,13 +469,19 @@ function plaque(sx, sy) {
   X.fill();
 }
 /* a new building comes up out of the ground, with a crane if it is tall */
-function rising(i, sx, sy, p, ms, dark) {
+function rising(i, sx, sy, p, ms, dark, sl) {
   const q = bspr(i, dark, 1);
   if (!q) return;
   const z = 1 - (1 - p) ** 2,
     hh = q.c.height,
     cut = Math.max(0, hh - 30 * q.sp) * (1 - z);
-  X.drawImage(q.c, 0, cut, q.c.width, hh - cut, sx - q.ox, sy - q.oy + cut / q.sp, q.w, (hh - cut) / q.sp);
+  if (sl) {
+    blitSlice(X, q, sl, sx, sy, cut / q.sp);
+    /* one crane, over the front corner */
+    if (sl[2]) return;
+    const l = lotAt(i);
+    [sx, sy] = scr(l.x + l.w - 1, l.y + l.h - 1);
+  } else X.drawImage(q.c, 0, cut, q.c.width, hh - cut, sx - q.ox, sy - q.oy + cut / q.sp, q.w, (hh - cut) / q.sp);
   if (!(S.lvl[i] > 2 && S.type[i] < 3)) return;
   const top = sy - q.H * 0.95,
     a = Math.sin(ms / 700 + i) * 22;
@@ -584,13 +611,12 @@ function balloon(b, ms) {
 }
 function drawSelection() {
   if (sel < 0) return;
-  const x = sel % N,
-    y = (sel / N) | 0;
+  const l = lotAt(sel) || { x: sel % N, y: (sel / N) | 0, w: 1, h: 1 };
   X.beginPath();
-  X.moveTo(...scr(x, y));
-  X.lineTo(...scr(x + 1, y));
-  X.lineTo(...scr(x + 1, y + 1));
-  X.lineTo(...scr(x, y + 1));
+  X.moveTo(...scr(l.x, l.y));
+  X.lineTo(...scr(l.x + l.w, l.y));
+  X.lineTo(...scr(l.x + l.w, l.y + l.h));
+  X.lineTo(...scr(l.x, l.y + l.h));
   X.closePath();
   X.lineWidth = 2.5 / Math.sqrt(cam.z);
   X.strokeStyle = '#ffd21f';
