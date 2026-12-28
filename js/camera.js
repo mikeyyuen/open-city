@@ -15,12 +15,18 @@ let W = 0,
   dpr = 1;
 let quality = 1,
   autoQuality = true;
+const screenRatio = () => clamp(devicePixelRatio || 1, 1, 2);
+let ratioFor = 0;
 function size() {
-  dpr = Math.min(devicePixelRatio || 1, 2) * quality;
+  ratioFor = screenRatio();
+  dpr = ratioFor * quality;
   W = innerWidth;
   H = innerHeight;
-  cv.width = W * dpr;
-  cv.height = H * dpr;
+  /* whole pixels, and shown at exactly their own size: with the screen scaled to 125% the two would differ a little */
+  cv.width = Math.round(W * dpr);
+  cv.height = Math.round(H * dpr);
+  cv.style.width = cv.width / dpr + 'px';
+  cv.style.height = cv.height / dpr + 'px';
   place();
 }
 function place() {

@@ -512,6 +512,71 @@ window.Probe = (() => {
     return out.list();
   }
 
+  /* ---------- pictures stretched until they blur ---------- */
+  /* Nearly everything is drawn once and then copied. A copy that lands on more pixels than it was made with is
+     blurred, so every copy made for a frame is measured. Glows and cloud shadows are soft on purpose. */
+  function blur(opt = {}) {
+    const out = gather('blur'),
+      real = X.drawImage,
+      was = [cam.x, cam.y, cam.z, dpr, quality, autoQuality, W, H],
+      c0 = S.cen[0] || { x: N / 2, y: N / 2 };
+    let worst;
+    X.drawImage = function (c, ...a) {
+      if (c !== glow && c.width) {
+        const [w, dw] = a.length > 4 ? [a[2], a[6]] : [c.width, a.length > 2 ? a[2] : c.width],
+          k = (dw * Math.abs(X.getTransform().a)) / w;
+        if (k > worst[0]) worst = [k, c];
+      }
+      return real.call(X, c, ...a);
+    };
+    try {
+      autoQuality = false;
+      /* a small window is enough, and a good deal quicker */
+      W = 800;
+      H = 500;
+      for (const d of opt.dprs || [1, 2])
+        for (const z of opt.zooms || [0.8, 1.05, 1.8, 2.5, 4]) {
+          dpr = d;
+          cv.width = W * d;
+          cv.height = H * d;
+          aim(...scr(c0.x, c0.y), z);
+          /* on a fine screen, the closest views may be stretched a little: the pixels are too small for it to show */
+          const most = d > 1 ? (z > 2 ? 2.05 : z > 1.2 ? 1.4 : 1.06) : 1.06;
+          for (let k = 0; k < 20; k++) movers(1 / 20);
+          /* new pictures are made a few to the frame; three findings are enough to stop waiting for more */
+          for (let k = 0; k < (out.list().length && out.list()[0].n > 2 ? 1 : 200); k++) {
+            worst = [0];
+            render(1e6 + k * 16);
+            if (worst[0] <= most) break;
+          }
+          if (worst[0] > most)
+            out.add('a picture stretched to more than its own size', [c0.x, c0.y], {
+              zoom: z,
+              screen: d,
+              times: worst[0].toFixed(2),
+              of: worst[1].width + 'x' + worst[1].height
+            });
+        }
+      /* a long run of slow frames must not take the canvas below the page's own pixels, and a quick one brings it back */
+      autoQuality = true;
+      quality = 1;
+      size();
+      const full = cv.width;
+      for (let k = 0; k < 3000; k++) pace(0.05);
+      if (cv.width < Math.floor(W)) out.add('the canvas is coarser than the page after slow frames', null, { canvas: cv.width, page: W });
+      for (let k = 0; k < 20000; k++) pace(0.016);
+      if (cv.width !== full) out.add('the canvas stays coarse once the frames are quick again', null, { canvas: cv.width, full });
+    } finally {
+      delete X.drawImage;
+      [cam.x, cam.y, cam.z] = was;
+      quality = was[4];
+      autoQuality = was[5];
+      size();
+      stale();
+    }
+    return out.list();
+  }
+
   /* ---------- ships and aircraft with their near sides in front ---------- */
   /* Every face of a model gets a colour of its own and the model is drawn. Then, point by point, the face that
      should be seen there is worked out from the solid shape, whatever order the faces were painted in. */
@@ -1063,6 +1128,7 @@ window.Probe = (() => {
     wideRoads,
     hubSites,
     models,
+    blur,
     pictures,
     farLayers,
     missingInFrame,

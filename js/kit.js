@@ -296,7 +296,8 @@ function palm(g, x, y, s, k) {
 }
 
 /* ---------- sprites ---------- */
-const SP = 2;
+/* Pixels to the unit that pictures are drawn at. render() doubles it when the view is close enough to need it. */
+let SP = 2;
 let spritePx = 0,
   sprites = new Map(),
   spent = 0;
@@ -324,8 +325,8 @@ function trim(W2, H2) {
       run = -1,
       bt = 0,
       bb = 0;
-    const a = k * 24,
-      e = a + 24;
+    const a = k * 12 * SP,
+      e = a + 12 * SP;
     for (let y = 0; y < h; y++) {
       let any = 0,
         solid = 1;
@@ -359,6 +360,12 @@ function trim(W2, H2) {
   }
   return { x0: Math.min(x0, x1), y0: Math.min(y0, y1), w: Math.max(1, x1 - x0 + 1), h: Math.max(1, y1 - y0 + 1), ext, occ };
 }
+/* where a picture that has been drawn before will lie on the scratch canvas at the present size */
+function outline(q, W2, oy) {
+  const x0 = Math.max(0, Math.floor((W2 / 2 - q.ox) * SP)),
+    y0 = Math.max(0, Math.floor((oy - q.oy) * SP));
+  return { x0, y0, w: Math.ceil((W2 / 2 - q.ox + q.w) * SP) - x0, h: Math.ceil((oy - q.oy + q.h) * SP) - y0, ext: q.ext, occ: q.occ };
+}
 /* Builds on demand; when a frame has spent its budget, last season's sprite (or nothing) stands in.
    Most pictures only change when it snows, so a picture is filed under the season only if drawing it asked
    which season it was (g.s); the rest are shared by spring, summer and autumn and are not drawn again. */
@@ -369,12 +376,14 @@ function sprite(key, H, n, draw, force, W2 = 72) {
     old = sprites.get(any) || sprites.get(k + season);
   if (old) {
     old.seen = frameN;
-    return old;
+    /* one drawn for another distance does until there is time to draw it again */
+    if (old.sp === SP || spent > 7 || (force && old.sp > SP)) return old;
   }
-  if (!force && spent > 7) return sprites.get(k + ((season + 3) % 4)) || sprites.get(k + (wh ? 'a' : 'w')) || null;
+  if (!old && !force && spent > 7) return sprites.get(k + ((season + 3) % 4)) || sprites.get(k + (wh ? 'a' : 'w')) || null;
   const t0 = performance.now(),
     oy = H + 10,
     H2 = H + (W2 > 250 ? 90 : W2 > 150 ? 60 : 42);
+  if (scratch.width < W2 * SP) scratch.width = W2 * SP;
   if (scratch.height < H2 * SP) scratch.height = H2 * SP;
   scx.setTransform(1, 0, 0, 1, 0, 0);
   scx.globalAlpha = 1;
@@ -405,12 +414,13 @@ function sprite(key, H, n, draw, force, W2 = 72) {
   scx.clip();
   draw(g);
   scx.restore();
-  const b = trim(W2, H2),
+  /* the outline is slow to find, and the same at any size */
+  const b = old ? outline(old, W2, oy) : trim(W2, H2),
     c = document.createElement('canvas');
   c.width = b.w;
   c.height = b.h;
   c.getContext('2d').drawImage(scratch, b.x0, b.y0, b.w, b.h, 0, 0, b.w, b.h);
-  for (let k = 0; k < b.ext.length; k++) {
+  for (let k = 0; k < b.ext.length && !old; k++) {
     b.ext[k] -= oy;
     b.occ[k] -= oy;
   }
@@ -424,13 +434,19 @@ function sprite(key, H, n, draw, force, W2 = 72) {
     half: W2 / 2,
     ext: b.ext,
     occ: b.occ,
+    sp: SP,
     seen: frameN,
     sn: seasonal ? season : wh ? 5 : 4,
     dead: 0
   };
   spritePx += b.w * b.h;
-  sprites.set(seasonal ? k + season : any, s);
   spent += performance.now() - t0;
+  if (old) {
+    /* changed in place, so that whoever is holding it this frame has the new one too */
+    spritePx -= old.c.width * old.c.height;
+    return Object.assign(old, s);
+  }
+  sprites.set(seasonal ? k + season : any, s);
   return s;
 }
 /* Tiles ask for the same few hundred sprites every frame. These tables go straight from a small number to the
@@ -440,7 +456,7 @@ const fastB = new Array(1 << 15),
   fastT = new Array(16),
   fastG = new Array(1 << 12);
 const inSeason = q => q.sn === season || q.sn === (season === 3 && !dry ? 5 : 4);
-const fresh = q => q && inSeason(q) && !q.dead && ((q.seen = frameN), true);
+const fresh = q => q && q.sp === SP && inSeason(q) && !q.dead && ((q.seen = frameN), true);
 function forgetSprites() {
   sprites.clear();
   spritePx = 0;

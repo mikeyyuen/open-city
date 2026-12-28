@@ -36,8 +36,8 @@ function walkers(i, ms, dark) {
 }
 /* Everyone on the pavement is copied from one small sheet: eight coats by four heads of hair across, four
    complexions down, and the same again below for the night. */
-const FOLK = 3,
-  HAIR = ['#2b2420', '#6b4a2e', '#d9b25a', '#b9b4ab'],
+let FOLK = 3;
+const HAIR = ['#2b2420', '#6b4a2e', '#d9b25a', '#b9b4ab'],
   LEGS = ['#39434a', '#2b3a55', '#6b5a48', '#39434a'];
 let folk = null;
 function folkSheet() {
@@ -69,7 +69,17 @@ function person(a, b, who, t, dark) {
   const h = hash(who, 4, 82),
     co = season === 3 && who & 1 ? 6 : (h * 8) | 0,
     bob = calm ? 0 : Math.abs(Math.sin(t * 7 + who)) * 0.5;
-  X.drawImage(folk, (co * 4 + ((h * 32) & 3)) * 12, ((dark ? 4 : 0) + (who & 3)) * 24, 12, 24, (a - b) * HW - 2, (a + b) * HH - 7 - bob, 4, 8);
+  X.drawImage(
+    folk,
+    (co * 4 + ((h * 32) & 3)) * 4 * FOLK,
+    ((dark ? 4 : 0) + (who & 3)) * 8 * FOLK,
+    4 * FOLK,
+    8 * FOLK,
+    (a - b) * HW - 2,
+    (a + b) * HH - 7 - bob,
+    4,
+    8
+  );
 }
 /* cyclists share the boulevards once there are lanes for them */
 function cyclist(m) {
