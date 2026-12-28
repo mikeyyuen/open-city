@@ -6,8 +6,9 @@ const COAT = ['#c1392b', '#2f5fa8', '#e9c46a', '#3f7a58', '#f4f4ef', '#6b3f7a', 
    stream of people spaced along it, moving with the clock, and a tile draws whoever is on it now. */
 function walkers(i, ms, dark) {
   const x = i % N,
-    y = (i / N) | 0,
-    busyness = clamp(val[i] * 0.9 + (S.road[i] === 4 ? 0.5 : 0), 0, 1) * (dark ? (law('night') ? 0.55 : 0.3) : 1);
+    y = (i / N) | 0;
+  if (isWide(i)) return;
+  const busyness = clamp(val[i] * 0.9 + (S.road[i] === 4 ? 0.5 : 0), 0, 1) * (dark ? (law('night') ? 0.55 : 0.3) : 1);
   if (busyness < 0.12) return;
   const ew = roadAt(x + 1, y) || roadAt(x - 1, y),
     ns = roadAt(x, y + 1) || roadAt(x, y - 1),

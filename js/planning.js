@@ -29,6 +29,7 @@ function nuisance() {
     }
   }
   for (const z of S.zones) add(z.x, z.y, z.r + 3, 2);
+  hubNoise();
 }
 function zoneBuild() {
   zone.fill(0);
@@ -53,7 +54,7 @@ function newZone() {
         const j = id(x + a, y + c);
         if (S.type[j] === RES) h++;
         else if (!water[j] && !hill[j] && S.type[j] !== MARK && S.type[j] !== PARK) land++;
-        if (rail[j] || S.road[j] === 2) s += 0.03;
+        if (rail[j] || S.road[j] === 2 || S.road[j] === 6) s += 0.03;
       }
     return h > 5 || land < 150 ? null : s + land * 0.01 - h * 0.4 - Math.abs(d - 22) * 0.08 - val[id(x, y)] * 3 + R();
   };
@@ -127,6 +128,7 @@ function planning() {
         z.tr = (z.tr | 0) + 1;
         metro(z);
       }
+  hush();
   const ind = [],
     util = [],
     bad = [],

@@ -185,3 +185,180 @@ kind(72, {
     tree(g, 0.16, 0.84, 0, 0.8);
   }
 });
+
+/* ---------- the newer airports and the starport ---------- */
+for (const al of [0, 1])
+  kind(64 + al, {
+    n: 'Taxiway',
+    h: 6,
+    art(g) {
+      const q = (u0, v0, u1, v1, c) => (al ? pad(g, v0, u0, v1, u1, c) : pad(g, u0, v0, u1, v1, c));
+      q(-0.01, -0.01, 1.01, 1.01, g.w ? '#e8f0ee' : '#86b45e');
+      q(-0.01, 0.22, 1.01, 0.78, g.w ? '#7f8a90' : '#626d74');
+      q(-0.01, 0.485, 1.01, 0.515, '#ffd21f');
+      if (g.n)
+        for (const u of [0.25, 0.75])
+          for (const v of [0.2, 0.8]) {
+            const [a, b] = al ? [v, u] : [u, v];
+            g.c.fillStyle = '#6fb7ff';
+            g.c.beginPath();
+            g.c.arc(g.ox + (a - b) * HW, g.oy + (a + b) * HH, 1.2, 0, 7);
+            g.c.fill();
+          }
+    }
+  });
+kind(73, {
+  n: 'Terminal',
+  h: 46,
+  size: 2,
+  note: 'Check in at the front, fly from the back.',
+  art(g) {
+    shade(g, -0.98, -0.94, 0.98, 0.94, 28);
+    box(g, -1, -0.94, 1, 0.94, 0, 18, '#dfe6e8', '#c3cdd1');
+    wins(g, -1, -0.94, 1, 0.94, 1, 17, 16, 12, '#5fb0c8', { w: 0.9, h: 0.86, lit: 1 });
+    /* a roof like a row of waves */
+    for (let k = 0; k < 4; k++) {
+      const u0 = -1.02 + k * 0.51,
+        n = 6;
+      for (let j = 0; j < n; j++) {
+        const h = t => 18 + Math.sin(Math.PI * t) * 9,
+          a = j / n,
+          b = (j + 1) / n;
+        poly(
+          g,
+          [
+            [u0 + a * 0.51, -1, h(a)],
+            [u0 + b * 0.51, -1, h(b)],
+            [u0 + b * 0.51, 1, h(b)],
+            [u0 + a * 0.51, 1, h(a)]
+          ],
+          T(g, g.w ? '#eef4f6' : '#f3f5f3', 0.86 + 0.2 * Math.sin(Math.PI * (1 - (a + b) / 2) * 0.9))
+        );
+      }
+      const e = [[u0, 1, 18]];
+      for (let j = 0; j <= n; j++) e.push([u0 + (j / n) * 0.51, 1, 18 + Math.sin((Math.PI * j) / n) * 9]);
+      poly(g, e, g.n ? '#ffe2a0' : T(g, '#8fc7d6'));
+    }
+  }
+});
+kind(74, {
+  n: 'Airport station',
+  h: 34,
+  note: 'Trains, trams and buses, under one roof.',
+  art(g) {
+    pad(g, 0, 0, 1, 1, '#cfd6d6');
+    shade(g, 0.08, 0.08, 0.92, 0.92, 18);
+    box(g, 0.1, 0.1, 0.9, 0.9, 0, 10, '#e9eeee');
+    wins(g, 0.1, 0.1, 0.9, 0.9, 1, 10, 9, 5, '#62b6c9', { w: 0.86, h: 0.8, lit: 1 });
+    box(g, 0.02, 0.02, 0.98, 0.98, 12, 14.5, '#2f5fa8', '#f4f6f5');
+    dome(g, 0.5, 0.5, 0.3, 14.5, 10, '#9fd3dc');
+  }
+});
+kind(75, {
+  n: 'Airport car park',
+  h: 30,
+  art(g) {
+    shade(g, 0.05, 0.05, 0.95, 0.95, 20);
+    for (let z = 0; z < 3; z++) {
+      box(g, 0.05, 0.05, 0.95, 0.95, z * 6, z * 6 + 2.2, '#c3c8c4');
+      box(g, 0.09, 0.09, 0.91, 0.91, z * 6 + 2.2, z * 6 + 6, g.n ? '#6d6650' : '#6a757b');
+    }
+    box(g, 0.05, 0.05, 0.95, 0.95, 18, 20, '#c3c8c4', '#8b979b');
+    const C = ['#d8483a', '#f4f4ef', '#2f5fa8', '#39434a', '#8b979b', '#1f8a70'];
+    for (let a = 0; a < 2; a++)
+      for (let k = 0; k < 5; k++)
+        if ((k * 3 + a) % 4) box(g, 0.14 + k * 0.155, 0.16 + a * 0.45, 0.22 + k * 0.155, 0.36 + a * 0.45, 20, 22.6, C[(k * 2 + a) % 6]);
+  }
+});
+kind(76, {
+  n: 'Starship landing field',
+  h: 62,
+  size: 5,
+  near: 5,
+  note: 'Wide enough for a ship that has been years on the way.',
+  art(g) {
+    pad(g, -2, -2, 3, 3, g.w ? '#c9d2d5' : '#a9b2b4');
+    for (let k = -2; k < 3; k++) {
+      pad(g, k - 0.01, -2, k + 0.01, 3, '#98a2a5');
+      pad(g, -2, k - 0.01, 3, k + 0.01, '#98a2a5');
+    }
+    /* kept clear of snow */
+    const bare = { ...g, w: 0, n: g.n };
+    disc(bare, 0.5, 0.5, 2.36, 0.3, '#e9eeee');
+    disc(bare, 0.5, 0.5, 2.26, 0.4, '#5d686f');
+    disc(bare, 0.5, 0.5, 1.5, 0.5, '#e0a83a');
+    disc(bare, 0.5, 0.5, 1.43, 0.6, '#667279');
+    disc(bare, 0.5, 0.5, 0.52, 0.7, '#4c565d');
+    for (const [a, b, c, d] of [
+      [-1.55, 0.45, -0.6, 0.55],
+      [1.6, 0.45, 2.55, 0.55],
+      [0.45, -1.55, 0.55, -0.6],
+      [0.45, 1.6, 0.55, 2.55]
+    ])
+      pad(g, a, b, c, d, '#f4f6f5', 0.8);
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * 6.2832,
+        u = 0.5 + Math.cos(a) * 2.31,
+        v = 0.5 + Math.sin(a) * 2.31;
+      g.c.fillStyle = g.n ? (k & 1 ? '#7fe3ff' : '#ffb35c') : '#ffffff';
+      g.c.beginPath();
+      g.c.arc(g.ox + (u - v) * HW, g.oy + (u + v) * HH - 1, g.n ? 1.9 : 1.1, 0, 7);
+      g.c.fill();
+    }
+    for (const [u, v] of [
+      [-1.85, -1.85],
+      [2.75, -1.85],
+      [-1.85, 2.75],
+      [2.75, 2.75]
+    ])
+      box(g, u, v, u + 0.12, v + 0.12, 0, 9, '#59656b', g.n ? '#7fe3ff' : '#e0483a');
+  }
+});
+kind(77, {
+  n: 'Starport terminal',
+  h: 66,
+  size: 2,
+  note: 'Departures for orbit, the Moon and everywhere after that.',
+  art(g) {
+    shade(g, -0.9, -0.9, 0.9, 0.9, 40);
+    box(g, -1, -1, 1, 1, 0, 4, '#c9d2d5', '#dfe6e8');
+    cyl(g, 0, 0, 0.86, 4, 16, '#e9eeee', { fh: 6, glass: '#5fb0c8', lit: 1, r1: 0.94 });
+    cyl(g, 0, 0, 0.96, 16, 19, '#f6f8f7', { top: '#dfe6e8' });
+    dome(g, 0, 0, 0.62, 19, 22, '#8fcfe0');
+    cyl(g, 0, 0, 0.05, 40, 56, '#f6f8f7', { r1: 0.01 });
+    beacon(g, 58);
+  }
+});
+kind(78, {
+  n: 'Starport control',
+  h: 84,
+  art(g) {
+    shade(g, 0.3, 0.3, 0.7, 0.7, 60);
+    cyl(g, 0.5, 0.5, 0.3, 0, 7, '#c9d2d5');
+    cyl(g, 0.5, 0.5, 0.17, 7, 56, '#f1f4f4', { r1: 0.08 });
+    cyl(g, 0.5, 0.5, 0.34, 56, 64, '#3f93b5', { fh: 8, glass: '#bfe6f0', lit: 1, r1: 0.4, top: '#f6f8f7' });
+    dome(g, 0.5, 0.5, 0.26, 64, 7, '#f6f8f7');
+    beacon(g, 76);
+  }
+});
+kind(79, {
+  n: 'Cargo shed',
+  h: 28,
+  art(g) {
+    shade(g, 0.03, 0.05, 0.97, 0.95, 15);
+    box(g, 0.03, 0.05, 0.97, 0.95, 0, 13, '#b9c4c8', '#dfe4e4');
+    for (let k = 0; k < 3; k++)
+      poly(
+        g,
+        [
+          [0.12 + k * 0.28, 0.951, 0],
+          [0.32 + k * 0.28, 0.951, 0],
+          [0.32 + k * 0.28, 0.951, 8],
+          [0.12 + k * 0.28, 0.951, 8]
+        ],
+        g.n ? '#ffd98a' : T(g, ['#2f5fa8', '#e08a1c', '#2f5fa8'][k])
+      );
+    box(g, 0.2, 0.25, 0.4, 0.45, 13, 16, '#8b979b');
+    box(g, 0.6, 0.5, 0.8, 0.7, 13, 16, '#8b979b');
+  }
+});

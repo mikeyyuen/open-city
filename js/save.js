@@ -3,7 +3,7 @@
 const KEY = 'growing-city-5',
   BAD = 'growing-city-unreadable',
   OLD = ['growing-city-4', 'growing-city-3', 'growing-city-2', 'growing-city-1'],
-  ARR = ['road', 'type', 'lvl', 'vr', 'cut', 'belt'];
+  ARR = ['road', 'way', 'type', 'lvl', 'vr', 'cut', 'belt'];
 const enc = a => {
   let s = '';
   for (let i = 0; i < a.length; i++) {
@@ -119,6 +119,7 @@ function start(d, sd, land) {
   ufo = null;
   rockets = [];
   jets = [];
+  vessel = null;
   ships = [];
   mgs = [];
   flyers = [];

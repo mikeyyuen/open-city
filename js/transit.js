@@ -55,7 +55,7 @@ function reach() {
       }
   };
   for (const [i, k] of stops) add(i, LINE[k][4], LINE[k][5]);
-  for (let i = 0; i < A; i++) if (S.type[i] === MARK && (S.vr[i] === 9 || S.vr[i] === 66 || S.vr[i] === 67)) add(i, 1.4, 0.9);
+  for (let i = 0; i < A; i++) if (S.type[i] === MARK && (S.vr[i] === 9 || S.vr[i] === 66 || S.vr[i] === 67 || S.vr[i] === 74)) add(i, 1.4, 0.9);
 }
 
 /* Commuting. At each census one district takes a turn: a breadth-first search spreads out from it along the
@@ -64,7 +64,7 @@ const treeP = new Int32Array(A),
   treeQ = new Int32Array(A),
   treeL = new Float32Array(A),
   treeD = new Uint16Array(A),
-  ROOM = [0, 1, 3, 2.2, 1];
+  ROOM = [0, 1, 3, 2.2, 1, 4.5, 8];
 function commute() {
   if (!S.cen.length || !roads.length) return;
   if (flowAt >= S.cen.length) {
@@ -149,11 +149,12 @@ function bestPair(lo, hi, kind) {
 function transit(mk) {
   const p = S.pop;
   if (S.era >= 3) widen();
+  widerRoads();
   if (S.t % 24 === 0 && S.era >= 3 && knows('trams') && (law('trams') || p > 60000) && lines(2) < Math.min(9, 1 + p / 26000)) {
     const q = bestPair(8, 40, 2);
     if (q && mk(5000, () => maglev(q[0].x, q[0].y, 2, q[1].x, q[1].y), '')) say(`Trams start running between ${q[1].n} and ${q[0].n}.`, q[0].x, q[0].y);
   }
-  if (S.t % 36 === 12 && S.era >= 4 && knows('tunnels') && lines(3) < Math.min(8, p / 45000)) {
+  if (S.t % 36 === 12 && S.era >= 4 && knows('tunnels') && lines(3) - S.airs.concat(S.space).reduce((n, P) => n + P.ln.length, 0) < Math.min(8, p / 45000)) {
     const q = bestPair(16, 75, 3);
     if (q && mk(26000, () => maglev(q[0].x, q[0].y, 3, q[1].x, q[1].y), ''))
       say(
@@ -246,19 +247,23 @@ const roadName = i => {
   if (stn[i] & 2) return 'Tram stop';
   return over
     ? 'Bridge'
-    : r === 2
-      ? 'Trunk road'
-      : r === 3
-        ? 'Boulevard'
-        : r === 4
-          ? 'Pedestrian street'
-          : magD[i] > 15
-            ? 'Street under the elevated railway'
-            : magD[i]
-              ? 'Street under the maglev line'
-              : tramD[i]
-                ? 'Tram street'
-                : 'Street';
+    : r > 4
+      ? r > 5
+        ? 'Motorway'
+        : 'Dual carriageway'
+      : r === 2
+        ? 'Trunk road'
+        : r === 3
+          ? 'Boulevard'
+          : r === 4
+            ? 'Pedestrian street'
+            : magD[i] > 15
+              ? 'Street under the elevated railway'
+              : magD[i]
+                ? 'Street under the maglev line'
+                : tramD[i]
+                  ? 'Tram street'
+                  : 'Street';
 };
 const roadNote = i =>
   walkOnly(i)
@@ -285,11 +290,23 @@ TABS_LATER.Travel = () => {
     facts([
       ['Streets', fmt(S.nr) + ' tiles'],
       ['Boulevards', fmt(roads.filter(i => S.road[i] === 3).length) + ' tiles'],
+      ['Dual carriageways', fmt(roads.filter(i => S.road[i] === 5).length >> 1) + ' tiles long'],
+      ['Motorways', fmt(roads.filter(i => S.road[i] === 6).length >> 1) + ' tiles long'],
       ['Living beside heavy traffic', pct(P.cong)],
       ['Railway stations', fmt(sites[9].length)],
-      ['Airports', S.airs.length],
       ['Container ports', S.ports.length]
     ]) +
+    (S.airs.length + S.space.length
+      ? h3('Airports and spaceports') +
+        `<ul class="plain">${[...S.airs, ...S.space]
+          .map(P => {
+            const star = S.space.includes(P),
+              nm = star ? ['', 'Spaceport', 'Starport'][P.g] : ['', 'Airport', 'International airport', 'Hub airport'][P.g];
+            return `<li><b>${nm}</b> near ${esc(district(P.x + 2, P.y + 2))}: ${fmt(P.pax || 0)} passengers a year, ${pct(P.use || 0)} full${P.ln.length ? `, straight lines to ${esc(P.ln.join(', '))}` : ''}${P.low > 1 ? '. Losing its trade, and may close' : ''}</li>`;
+          })
+          .join('')}</ul>` +
+        facts([['Homes still under the noise', fmt(S.under || 0)]])
+      : '') +
     (S.ferry.length
       ? h3('Ferries') +
         `<ul class="plain">${S.ferry.map(L => `<li>${esc(district(L[0] % N, (L[0] / N) | 0))} to ${esc(district(L[L.length - 1] % N, (L[L.length - 1] / N) | 0))}, ${L.length} tiles</li>`).join('')}</ul>`

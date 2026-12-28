@@ -45,6 +45,13 @@ function dirty(x, y, r) {
         for (const [u, v] of DIR) {
           const j = inn(x + a + u, y + b + v) ? id(x + a + u, y + b + v) : -1;
           if (j >= 0 && S.road[j] === 1) chunks.at_[(((y + b + v) / CS) | 0) * NC + (((x + a + u) / CS) | 0)].todo.add(j);
+          /* and the central reservation of a wide road opens for a street that joins on the far side */
+          if (j >= 0 && S.road[j] > 4)
+            for (const [p, q] of [[0, 0], ...DIR]) {
+              const X1 = x + a + u + p,
+                Y1 = y + b + v + q;
+              if (inn(X1, Y1) && S.road[id(X1, Y1)] > 4) chunks.at_[((Y1 / CS) | 0) * NC + ((X1 / CS) | 0)].todo.add(id(X1, Y1));
+            }
         }
       }
 }
@@ -66,7 +73,7 @@ function bake(c, j, q) {
   }
   const g = l.g;
   g.setTransform(1, 0, 0, 1, 0, 0);
-  if (j) g.clearRect(0, 0, w, h);
+  g.clearRect(0, 0, w, h);
   g.setTransform(q, 0, 0, q, (CS * HW + 48 - c.X) * q, (pad - c.Y) * q);
   l.old = 0;
   l.t = now;
@@ -123,6 +130,7 @@ function ground(c, g, want) {
     /* Each tile's ground laps under the tiles painted after it by about a pixel of the layer, however small the
        layer is: two soft edges that only just meet let the backdrop show through as a faint grid. */
     lap = Math.max(0.02, 0.047 / g.getTransform().a);
+  texOn = g.getTransform().a > 0.6;
   for (const part of [1, 2])
     for (let y = 0; y < CS; y++)
       for (let x = 0; x < CS; x++)
@@ -200,6 +208,7 @@ function paint(i, ctx, E = 0.02, part = 0) {
   } else if (water[i]) {
     const d = wd[i];
     poly(g, D, d > 5 ? SEA : mix(snowy() ? '#5fb3bd' : '#46aeb4', SEA, ss(0, 1, (d - 1 + hash(x, y, 31) * 0.7) / 4.7)));
+    if (d < 6) texture(ctx, x, y, 'water');
     const bank = snowy() ? '#c9d3d2' : '#c2a468';
     if (land(x - 1, y)) {
       poly(
@@ -249,6 +258,17 @@ function paint(i, ctx, E = 0.02, part = 0) {
     let c = sand[i] ? (snowy() ? '#e9e6d6' : '#efd699') : mix(grass(), snowy() ? '#d3e3e6' : dry ? '#cf9f62' : '#4f8f45', nz[i] * 0.5 + h * 0.1);
     if (t === COM || t === IND || (t === RES && S.lvl[i] > 2) || (t === MARK && !GRASSY.has(S.vr[i] % 100))) c = snowy() ? '#d9dfde' : '#d6cfbf';
     poly(g, D, c);
+    if (!S.road[i])
+      texture(
+        ctx,
+        x,
+        y,
+        sand[i] || (dry && (!t || t === PARK))
+          ? 'sand'
+          : t === COM || t === IND || (t === RES && S.lvl[i] > 2) || (t === MARK && !GRASSY.has(S.vr[i] % 100))
+            ? 'paving'
+            : 'grass'
+      );
     if (!t && !sand[i] && !S.road[i] && h > 0.6)
       poly(
         g,
@@ -333,6 +353,11 @@ function paint(i, ctx, E = 0.02, part = 0) {
         ],
         c
       );
+    if (S.road[i] > 4) {
+      if (W) shade([0, 0, 1, 1]);
+      paintWide(i, g, rect, W);
+      return texture(ctx, x, y, 'tar');
+    }
     if (W) {
       for (const r of arm(0.12, 0.88, 0.01)) shade(r);
       for (const r of arm(0.12, 0.88)) {
@@ -379,6 +404,7 @@ function paint(i, ctx, E = 0.02, part = 0) {
       bv = S.road[i] === 3 && !W,
       bike = bv && law('cycle');
     for (const r of arm(hw || bv ? 0.15 : 0.22, hw || bv ? 0.85 : 0.78)) rect(r, hw ? '#454f58' : snowy() ? '#6d7880' : '#5b6670');
+    texture(ctx, x, y, 'tar');
     if (bike)
       for (const [p, q] of [
         [0.17, 0.23],

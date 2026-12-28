@@ -375,7 +375,10 @@ window.Probe = (() => {
         ...balloons.map(b => ['a balloon', b.x, b.y, b.z]),
         ...flyers.map(q => [names[q.k] || 'a flyer', q.x, q.y, q.z]),
         ...(plane ? [['an airliner', plane.x, plane.y, 260]] : []),
-        ...S.airs.map((P, k) => jets[k] && jets[k].a && ['a jet using the airport', ...jp(P, jets[k].a), jets[k].a.z]).filter(Boolean),
+        ...strips()
+          .map((P, k) => jets[k] && jets[k].a && ['a jet using the airport', ...jp(P, jets[k].a), jets[k].a.z])
+          .filter(Boolean),
+        ...(vessel && vessel.a != null ? [['a starship', vessel.a, vessel.b, vessel.z]] : []),
         ...(ufo ? [['a flying saucer', ufo.x, ufo.y, 70]] : [])
       ];
       let name = 'something',
@@ -410,6 +413,8 @@ window.Probe = (() => {
         movers(dt);
         happen(dt);
         rockets.length = 0;
+        /* a starship every so often, whether or not the city has got that far */
+        if (f % 1700 === 200) vessel = { x: [30.5, N - 30.5][(f / 1700) & 1], y: N / 2 + 0.5, ax: (f / 3400) & 1, t: 0 };
         if (f % 600 === 300 && S.cen.length) {
           /* a balloon fiesta over each district in turn, as events.js holds them */
           const c = S.cen[((f / 600) | 0) % S.cen.length];
@@ -507,6 +512,205 @@ window.Probe = (() => {
     return out.list();
   }
 
+  /* ---------- ships and aircraft with their near sides in front ---------- */
+  /* Every face of a model gets a colour of its own and the model is drawn. Then, point by point, the face that
+     should be seen there is worked out from the solid shape, whatever order the faces were painted in. */
+  function models(opt = {}) {
+    const out = gather('models'),
+      LOOKS = { airliner: [0, 7], rocket: [0, 1, 2], ship: [0, 1, 2], starship: [0, 1], balloon: [0, 1, 2] },
+      keep = [...crafts];
+    crafts.clear();
+    try {
+      for (const name in MODEL)
+        for (const v of LOOKS[name] || [0]) {
+          const M = [];
+          MODEL[name](M, v);
+          const real = meshes.get(name + v);
+          M.forEach((f, k) => {
+            f.c = '#' + ((((k % 32) * 8) << 16) | (((k >> 5) * 8) << 8) | 128).toString(16).padStart(6, '0');
+            /* a light, which is drawn in just the colour it is given */
+            f.lit = 2;
+          });
+          meshes.set(name + v, M);
+          for (let t = 1; t < TURNS; t += opt.step || 3) {
+            const s = craft(name, v, t, false),
+              px = s.c.getContext('2d').getImageData(0, 0, s.c.width, s.c.height).data,
+              q = s.c.width / s.w,
+              a = (t / TURNS) * 6.2832,
+              /* triangles as they lie on the screen, with how near each corner is */
+              tri = [];
+            M.forEach((f, k) => {
+              const p = f.p.map(([x, y, z]) => {
+                const X1 = Math.cos(a) * x - Math.sin(a) * y,
+                  Y1 = Math.sin(a) * x + Math.cos(a) * y;
+                return [(X1 - Y1) * HW, (X1 + Y1) * HH - z * VZ, X1 * EYE[0] + Y1 * EYE[1] + z * EYE[2]];
+              });
+              for (let j = 1; j + 1 < p.length; j++) tri.push([k, p[0], p[j], p[j + 1]]);
+            });
+            let bad = 0,
+              all = 0;
+            for (let y = 1; y < s.c.height; y += 4)
+              for (let x = 1; x < s.c.width; x += 4) {
+                const o = (y * s.c.width + x) * 4;
+                if (px[o + 3] < 255 || px[o + 2] !== 128 || px[o] % 8 || px[o + 1] % 8) continue;
+                const seen = px[o] / 8 + (px[o + 1] / 8) * 32,
+                  X1 = s.x + (x + 0.5) / q,
+                  Y1 = s.y + (y + 0.5) / q;
+                let near = -9,
+                  own = -9;
+                for (const [k, A, B, C] of tri) {
+                  const d = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]);
+                  if (Math.abs(d) < 0.01) continue;
+                  const u = ((X1 - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (Y1 - A[1])) / d,
+                    w = ((B[0] - A[0]) * (Y1 - A[1]) - (X1 - A[0]) * (B[1] - A[1])) / d;
+                  if (u < 0 || w < 0 || u + w > 1) continue;
+                  const h = A[2] + u * (B[2] - A[2]) + w * (C[2] - A[2]);
+                  if (h > near) near = h;
+                  if (k === seen && h > own) own = h;
+                }
+                if (own < -8) continue;
+                all++;
+                /* a twentieth of a tile is let pass: windows are set a little proud of the wall, and wings run into hulls */
+                if (near - own > 0.05) bad++;
+              }
+            if (!all) out.add('nothing of a ' + name + ' could be checked', [v, t]);
+            if (bad > 4 + all * 0.02) out.add('the far side of a ' + name + ' painted over the near side', [v, t], { points: bad, of: all });
+          }
+          if (real) meshes.set(name + v, real);
+          else meshes.delete(name + v);
+        }
+    } finally {
+      crafts.clear();
+      for (const [k, s] of keep) crafts.set(k, s);
+    }
+    return out.list();
+  }
+
+  /* ---------- wide roads and the sites they serve ---------- */
+  /* Every carriageway leads somewhere, runs beside one going the other way, and is only driven along the right way. */
+  function wideRoads(opt = {}) {
+    const out = gather('wideRoads'),
+      at = i => [i % N, (i / N) | 0],
+      step1 = (i, d) => {
+        const x = (i % N) + DIR[d][0],
+          y = ((i / N) | 0) + DIR[d][1];
+        return inn(x, y) ? id(x, y) : -1;
+      },
+      wides = roads.filter(i => S.road[i] > 4);
+    for (const i of roads) if (S.road[i] < 5 && S.way[i]) out.add('an ordinary street that is one-way', at(i));
+    for (const i of wides) {
+      if (!S.way[i]) continue;
+      const d = flowOf(i);
+      if (d < 0) {
+        out.add('a carriageway with no one direction', at(i));
+        continue;
+      }
+      const f = step1(i, d),
+        r = step1(i, (d + 1) & 3);
+      if (f >= 0 && !S.road[f]) out.add('a carriageway that leads off the road', at(i));
+      if (f >= 0 && S.way[f] === 1 << ((d + 2) & 3)) out.add('two carriageways meet head on', at(i));
+      if (r < 0 || !S.road[r]) {
+        /* on the outside of a right-hand bend there is nothing opposite */
+        const b = step1(i, (d + 2) & 3);
+        if (b >= 0 && S.way[b] === 1 << d && f >= 0 && S.way[f] === 1 << d) out.add('half a wide road, with nothing going the other way', at(i));
+      }
+    }
+    /* nobody can be trapped: from anywhere on a wide road there is a way back to the ordinary streets */
+    const free = new Uint8Array(A),
+      q = roads.filter(i => S.road[i] < 4);
+    for (const i of q) free[i] = 1;
+    for (const j of q)
+      for (let d = 0; d < 4; d++) {
+        const i = step1(j, (d + 2) & 3);
+        if (i >= 0 && !free[i] && S.road[i] > 4 && mayGo(i % N, (i / N) | 0, d)) {
+          free[i] = 1;
+          q.push(i);
+        }
+      }
+    for (const i of wides) {
+      const [x, y] = at(i);
+      if (!free[i] && x > 0 && y > 0 && x < N - 1 && y < N - 1) {
+        /* the way off the map is a way out too */
+        let j = i,
+          n = 0;
+        while (j >= 0 && S.way[j] && n++ < 2 * N) j = step1(j, flowOf(j));
+        if (j >= 0 && (n > 2 * N || (j % N > 1 && j % N < N - 2 && j / N > 1 && ((j / N) | 0) < N - 2))) out.add('no way off this wide road', [x, y]);
+      }
+    }
+    for (const cls of [5, 6]) {
+      const l = wides.filter(i => S.road[i] === cls);
+      if (!l.length) continue;
+      const i = l[l.length >> 1];
+      aim(...scr(i % N, (i / N) | 0), 0.9);
+      cars.length = 0;
+      let gone = 0,
+        seen = 0;
+      for (let f = 0; f < (opt.seconds || 60) * 20; f++) {
+        movers(1 / 20);
+        for (const c of cars) {
+          const j = id(c.x, c.y);
+          if (c.out === 1) {
+            gone++;
+            c.out = 2;
+          }
+          if (S.way[j] && S.way[j] === 1 << ((c.d + 2) & 3)) out.add('a vehicle going the wrong way along a wide road', [c.x, c.y]);
+        }
+        seen = Math.max(seen, cars.length);
+      }
+      if (!seen) out.add('no traffic near a wide road', at(i));
+      if (gone > 6 + seen * 0.1) out.add('traffic jams solid near a wide road', at(i), { gaveUp: gone, cars: seen });
+    }
+    return out.list();
+  }
+  /* Airports and spaceports are whole, can be reached, keep new homes out of their noise, and leave nothing behind. */
+  function hubSites() {
+    const out = gather('hubSites'),
+      reachable = new Uint8Array(A),
+      c = S.cen[0];
+    const st = roads.reduce((b, i) => (Math.hypot((i % N) - c.x, ((i / N) | 0) - c.y) < Math.hypot((b % N) - c.x, ((b / N) | 0) - c.y) ? i : b), roads[0]),
+      q = [st];
+    reachable[st] = 1;
+    for (const i of q)
+      for (const d of [1, -1, N, -N]) {
+        const j = i + d;
+        if (j >= 0 && j < A && S.road[j] && !reachable[j]) {
+          reachable[j] = 1;
+          q.push(j);
+        }
+      }
+    nuisance();
+    for (const P of [...S.airs, ...S.space]) {
+      const star = S.space.includes(P),
+        name = hubName(P);
+      for (let u = 0; u < P.n; u++)
+        for (let w = 0; w < P.w; w++) {
+          const [x, y] = siteAt(P, u, w),
+            i = id(x, y);
+          if (hubOf(P, star).runs.includes(w) && !(S.type[i] === MARK && S.vr[i] === 20 + P.ax)) out.add('a hole in the runway of ' + name, [x, y]);
+          if (water[i]) out.add(name + ' has water on it', [x, y]);
+        }
+      if (P.t && !S.road[id(...P.gt)]) out.add(name + ' has no road at the gate', P.gt);
+      if (P.t && S.road[id(...P.gt)] && !reachable[id(...P.gt)]) out.add(name + ' cannot be reached by road', P.gt);
+      if (P.t)
+        for (const [x0, y0, x1, y1] of roar(P, star))
+          for (let y = Math.max(0, y0); y <= Math.min(N - 1, y1); y++)
+            for (let x = Math.max(0, x0); x <= Math.min(N - 1, x1); x++)
+              if (S.type[id(x, y)] === RES && S.yr[id(x, y)] > P.t / 12 + 2) out.add('a new home in the noise of ' + name, [x, y]);
+    }
+    /* close them all, look for leftovers, and put the city back */
+    const keep = JSON.parse(JSON.stringify(pack()));
+    while (S.airs.length) closeHub(S.airs[0], false);
+    while (S.space.length) closeHub(S.space[0], true);
+    for (let i = 0; i < A; i++)
+      if (S.type[i] === MARK && HUBK.has(S.vr[i] % 100) && ![22, 56].includes(S.vr[i] % 100))
+        out.add('left behind when a site closed: ' + LM[S.vr[i] % 100], at0(i));
+    if (S.pads.length || S.lz != null) out.add('rockets still fly from a closed spaceport');
+    start(keep);
+    look(1, 1);
+    return out.list();
+  }
+  const at0 = i => [i % N, (i / N) | 0];
+
   /* ---------- 5. things that move, on the wrong ground ---------- */
   function wrongGround(opt = {}) {
     const out = gather('wrongGround'),
@@ -559,7 +763,7 @@ window.Probe = (() => {
           const lanes = new Map();
           for (const c of cars) {
             if (c.bike) continue;
-            const k = ((c.y * N + c.x) << 2) | c.d;
+            const k = laneKey(c.y * N + c.x, c.d, c.l);
             (lanes.get(k) || lanes.set(k, []).get(k)).push(c);
           }
           for (const l of lanes.values())
@@ -611,7 +815,7 @@ window.Probe = (() => {
             top < 0.4 && 'top',
             left < 0.4 && 'left side',
             left + q.w > 2 * q.half - 0.4 && 'right side',
-            top + q.h > q.H + (q.half > 75 ? 60 : 42) - 0.4 && 'bottom'
+            top + q.h > q.H + (q.half > 125 ? 90 : q.half > 75 ? 60 : 42) - 0.4 && 'bottom'
           ].filter(Boolean);
         if (sides.length)
           out.add('the ' + sides.join(' and ') + ' of a ' + what.replace(/ level.*/, '') + ' is cut off by the box it is drawn in', at, { eg: what });
@@ -850,6 +1054,21 @@ window.Probe = (() => {
     return district(at[0], at[1]);
   }
 
-  const all = { roadSeams, groundSeams, skippedChunks, offTheMap, wrongGround, pictures, farLayers, missingInFrame, frames, standing, repaints };
+  const all = {
+    roadSeams,
+    groundSeams,
+    skippedChunks,
+    offTheMap,
+    wrongGround,
+    wideRoads,
+    hubSites,
+    models,
+    pictures,
+    farLayers,
+    missingInFrame,
+    frames,
+    standing,
+    repaints
+  };
   return { grow, look, aim, show, all, run: (name, opt) => all[name](opt) };
 })();

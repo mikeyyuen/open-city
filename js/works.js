@@ -176,6 +176,12 @@ function seaRoute(i0, no) {
 const seaway = new Map();
 function relane() {
   const shutAt = i => S.road[i] || S.type[i] || !water[i];
+  /* a ferry with a bridge or a fish farm across its way stops running; ferries() finds another crossing in time */
+  const runs = S.ferry.filter(l => !l.slice(1, -1).some(shutAt));
+  if (runs.length !== S.ferry.length) {
+    S.ferry = runs;
+    boatsF = [];
+  }
   for (const k of [...seaway.keys()]) if (!S.ports[k]) seaway.delete(k);
   S.ports.forEach((P, k) => {
     const was = seaway.has(k) ? seaway.get(k) : P.r;
@@ -296,16 +302,6 @@ function port() {
     return id(...T(0, 1)) + 1;
   }
   return 0;
-}
-function spaceport() {
-  const q = block(4, 2, rural, [27, 57, 156, 156, 27, 58, 156, 56]);
-  if (!q) return 0;
-  const i = q - 1,
-    x = (i % N) - 3,
-    y = ((i / N) | 0) - 1;
-  S.pads.push(id(x, y), id(x, y + 1));
-  S.lz = id(x + 1, y);
-  return q;
 }
 /* an elevated line that follows the streets between two places */
 function maglev(tx, ty, kind = 0, sx = S.cen[0].x, sy = S.cen[0].y) {
@@ -430,79 +426,6 @@ function civic(c, k) {
   put(b, MARK, 1);
   S.vr[b] = k;
   return b + 1;
-}
-/* runway, apron, terminal, tower and hangars on a 11 by 3 strip, joined to the road network */
-function airport(L = 11) {
-  let best = null,
-    bs = -1e9;
-  for (let k = 0; k < 700; k++) {
-    const ax = R() < 0.5 ? 0 : 1,
-      x = (EDGE + 2 + R() * (N - 2 * EDGE - L - 6)) | 0,
-      y = (EDGE + 2 + R() * (N - 2 * EDGE - L - 6)) | 0,
-      d = nearest(x, y)[1];
-    if (d < 9 || d > 50) continue;
-    let s = -Math.abs(d - 20) * 1.5 + R() * 4,
-      ok = 1;
-    for (let u = -1; u <= L && ok; u++)
-      for (let w = -1; w < 5; w++) {
-        const X = ax ? x + w : x + u,
-          Y = ax ? y + u : y + w,
-          j = id(X, Y);
-        if (!buildable(X, Y) || water[j] || hill[j] || rail[j] || S.road[j] || S.type[j] === MARK || S.lvl[j] > 2 || belt[j] === 2) {
-          ok = 0;
-          break;
-        }
-        if (S.type[j]) s -= S.type[j] === FARM ? 0.2 : 2;
-      }
-    if (ok && s > bs) {
-      bs = s;
-      best = [x, y, ax];
-    }
-  }
-  if (!best) return 0;
-  const [x, y, ax] = best,
-    T = (u, w) => (ax ? [x + w, y + u] : [x + u, y + w]),
-    undo = [],
-    set = (u, w, k) => {
-      const [X, Y] = T(u, w),
-        j = id(X, Y);
-      put(j, MARK, 1);
-      S.vr[j] = k;
-    };
-  for (let u = -1; u <= L; u++)
-    for (let w = -1; w < 5; w++) {
-      const [X, Y] = T(u, w),
-        j = id(X, Y);
-      undo.push([j, S.type[j], S.lvl[j], S.vr[j], S.yr[j], S.cut[j]]);
-      S.type[j] = S.lvl[j] = 0;
-      S.cut[j] = 1;
-      dirty(X, Y, 0);
-    }
-  for (let u = 0; u < L; u++) {
-    set(u, 0, 20 + ax);
-    set(u, 1, u % 3 === 1 ? 23 : 22);
-    set(u, 2, (u >= 3 && u <= 6) || (L > 12 && u >= 9 && u <= 12) ? 24 : u === 7 ? 25 : u === 1 || u === L - 2 ? 26 : 22);
-  }
-  const gate = T(5, 3),
-    p = route(...gate);
-  if (!p || p.length > 70) {
-    /* no road can reach it: the farms and woods that were cleared for it are put back as they were */
-    for (const [j, t, l, v, yr, c] of undo) {
-      S.type[j] = t;
-      S.lvl[j] = l;
-      S.vr[j] = v;
-      S.yr[j] = yr;
-      S.cut[j] = c;
-      dirty(j % N, (j / N) | 0, 0);
-    }
-    return 0;
-  }
-  lay(p);
-  lay([gate]);
-  S.airs.push({ x, y, ax, n: L });
-  S.e.m -= 20000;
-  say(S.airs.length > 1 ? 'A bigger, international airport opens.' : 'The airport opens to its first flight.', ...T(5, 2));
-  return 1;
 }
 const wdNear = (x, y) => {
   let m = 0;

@@ -149,16 +149,9 @@ function ferryStep(dt) {
   });
 }
 function ferryBoat(m) {
-  const [x, y] = scr(m.a, m.b),
-    [fx, fy] = m.f;
-  X.fillStyle = 'rgba(255,255,255,.22)';
-  X.beginPath();
-  X.ellipse(x, y + 1, 20, 7, Math.atan2((fx + fy) * HH, (fx - fy) * HW), 0, 7);
-  X.fill();
-  obox(m.a, m.b, fx, fy, 0.42, 0.14, 0, 3.6, '#2f6f9e');
-  obox(m.a, m.b, fx, fy, 0.34, 0.12, 3.6, 7.4, night > 0.5 ? '#ffe9b8' : '#f4f6f5');
-  obox(m.a + fx * 0.1, m.b + fy * 0.1, fx, fy, 0.09, 0.08, 7.4, 11, '#f4f6f5');
-  obox(m.a - fx * 0.14, m.b - fy * 0.14, fx, fy, 0.05, 0.05, 7.4, 12.5, '#e0483a');
+  const [fx, fy] = m.f;
+  wake(m.a, m.b, fx, fy, 0.5, 0.16);
+  flyCraft('ferry', 0, m.a, m.b, 0, fx, fy);
 }
 
 /* ---------- gossip: small news for the ticker, never kept in the timeline ---------- */

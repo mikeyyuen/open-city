@@ -1,3 +1,4 @@
+const SHIPC = ['#2f5fa8', '#39434a', '#b5473a', '#3f7a78'];
 /* Boats, trains, planes, ships and flyers, and the step that moves anything along a grid. Road traffic is in traffic.js. */
 /* ---------- movers ---------- */
 let cars = [],
@@ -32,7 +33,7 @@ function step(m, ok, dt) {
   m.b += (ty - m.b) * k;
   return ok(m.x, m.y);
 }
-const isRoad = (x, y) => inn(x, y) && S.road[id(x, y)] > 0 && S.road[id(x, y)] < 4,
+const isRoad = (x, y) => inn(x, y) && S.road[id(x, y)] > 0 && S.road[id(x, y)] !== 4,
   isSea = (x, y) => inn(x, y) && water[id(x, y)] && wd[id(x, y)] > 1 && !S.road[id(x, y)] && !S.type[id(x, y)];
 /* Cars only exist near the camera: close up, streets in view fill in proportion to their traffic. */
 const inView = (x, y, m) => {
@@ -74,22 +75,25 @@ function movers(dt) {
     b.t = (b.t || 0) + dt;
   }
   balloons = balloons.filter(b => b.x < N + 2);
-  if (!calm && !plane && S.pop > 8000 && rnd() < dt * 0.04) plane = { x: -8, y: 22 + rnd() * (N - 32) };
+  if (!calm && !plane && S.pop > 8000 && rnd() < dt * 0.04) plane = { x: -8, y: 22 + rnd() * (N - 32), c: (rnd() * 12) | 0 };
   if (plane) {
     plane.x += dt * 7;
     if (plane.x > N + 4) plane = null;
   }
+  sail(dt);
   if (!calm)
-    S.airs.forEach((P, k) => {
+    strips().forEach((P, k) => {
       const J = (jets[k] ??= { t: 6 + k * 5 });
       if (!J.a) {
         if ((J.t -= dt) <= 0) {
-          J.t = 9 + rnd() * 13;
+          J.t = (P.g > 2 ? 5 : 9) + rnd() * 13;
+          J.v = ((rnd() * 6) | 0) + (P.g > 1 && rnd() < 0.45 ? 6 : 0);
           J.a = rnd() < 0.5 ? { land: 1, s: -70, v: 11, z: 300 } : { s: 0.5, v: 0, z: 0 };
         }
       } else {
         const a = J.a,
           n = P.n;
+        a.age = (a.age || 0) + dt;
         if (a.land) {
           a.s += a.v * dt;
           if (a.s > 0) a.v = Math.max(1.5, a.v - dt * (n > 12 ? 4.6 : 6.2));
@@ -114,7 +118,7 @@ function movers(dt) {
           st: 0,
           t: 0,
           kind: rnd() < 0.66 ? 0 : S.cnt[14] && rnd() < 0.6 ? 1 : S.era >= 4 ? 2 : 0,
-          c: ['#2f5fa8', '#39434a', '#b5473a', '#3f7a78'][(rnd() * 4) | 0],
+          c: SHIPC[(rnd() * 4) | 0],
           h: (rnd() * 6) | 0
         });
     });
@@ -218,6 +222,9 @@ function movers(dt) {
   }
   flyers = flyers.filter(f => !f.dead);
 }
+/* a jet comes out of its stand and goes back to it unseen: it fades at either end of its time on the runway */
+const jetSize = P => (P.g > 1 ? 0.95 : 0.75);
+const jetFade = (P, a) => (a.land ? clamp(P.n - 1.6 - a.s, 0, 1) : clamp(a.age / 1.2, 0, 1));
 const jp = (P, a) => (P.ax ? [P.x + 0.5, P.y + a.s + 0.5] : [P.x + a.s + 0.5, P.y + 0.5]);
 function rp(L, s) {
   const n = L.length - 1;
@@ -263,7 +270,7 @@ function docked(s, P) {
     P.y
   );
 }
-/* a box turned to any heading, for ships and maglev cars */
+/* a box turned to any heading, for maglev cars and trams */
 function obox(cx, cy, fx, fy, L, Wd, z0, z1, col) {
   const P = [
       [1, 1],
@@ -297,34 +304,10 @@ function obox(cx, cy, fx, fy, L, Wd, z0, z1, col) {
 }
 function ship(m) {
   const [x, y] = m.pos,
-    [fx, fy] = m.f,
-    [sx, sy] = scr(x, y),
-    k = m.kind,
-    at = (p, L, Wd, z0, z1, col) => [p, () => obox(x + fx * p, y + fy * p, fx, fy, L, Wd, z0, z1, col)];
-  X.fillStyle = 'rgba(255,255,255,.2)';
-  X.beginPath();
-  X.ellipse(sx, sy + 2, 50, 14, Math.atan2((fx + fy) * HH, (fx - fy) * HW), 0, 7);
-  X.fill();
-  const CC = ['#d2533b', '#e9c46a', '#2f5fa8', '#e9eceb', '#3f9a78', '#f08a3c'],
-    parts =
-      k === 2
-        ? [
-            at(0, 0.95, 0.2, 0, 6, '#f4f6f5'),
-            at(-0.05, 0.7, 0.16, 6, 12, '#ffffff'),
-            at(-0.1, 0.5, 0.13, 12, 16, '#dfeef2'),
-            at(-0.28, 0.07, 0.07, 16, 22, '#e0483a')
-          ]
-        : [
-            at(0, 1, 0.21, 0, 5, k ? '#8f3f3a' : m.c),
-            ...(k
-              ? [at(0.12, 0.68, 0.15, 5, 6.5, '#c9764a')]
-              : [-0.38, -0.08, 0.22, 0.52].flatMap((p, j) =>
-                  [0, 1, 2].slice(0, 2 + ((j + m.h) % 2)).map(z => at(p + z * 0.0001, 0.14, 0.17, 5 + z * 4, 9 + z * 4, CC[(j * 2 + z + m.h) % 6]))
-                )),
-            at(-0.78, 0.1, 0.17, 5, 15, '#f4f4ef'),
-            at(-0.78, 0.05, 0.06, 15, 19, '#39434a')
-          ];
-  parts.sort((a, b) => (a[0] - b[0]) * (fx + fy)).forEach(q => q[1]());
+    [fx, fy] = m.f;
+  if (m.st !== 1) wake(x, y, fx, fy, 1, 0.21);
+  /* the model number packs the kind, the colour of the hull and how the boxes are stacked */
+  flyCraft('ship', m.kind + 3 * (SHIPC.indexOf(m.c) & 3) + 12 * (m.h % 3), x, y, 0, fx, fy);
 }
 function mgCar(m) {
   const d = Math.hypot(m.fx, m.fy),
@@ -366,37 +349,12 @@ function trainCars() {
   }
   return o;
 }
-function jet(a, b, z, ax, sc) {
-  const [x, y] = scr(a, b);
-  X.fillStyle = '#0a2a4030';
-  X.beginPath();
-  X.ellipse(x, y, 20 * sc, 5 * sc, ax ? -0.46 : 0.46, 0, 7);
-  X.fill();
-  X.save();
-  X.translate(x, y - z);
-  if (ax) X.scale(-1, 1);
-  X.rotate(0.464);
-  X.scale(sc, sc);
-  X.fillStyle = night > 0.5 ? '#a6adca' : '#ffffff';
-  X.beginPath();
-  X.ellipse(0, 0, 24, 3.6, 0, 0, 7);
-  X.moveTo(6, 0);
-  X.lineTo(-8, -22);
-  X.lineTo(-13, -22);
-  X.lineTo(-5, 0);
-  X.lineTo(-11, 17);
-  X.lineTo(-6, 17);
-  X.fill();
-  X.fillStyle = '#e0483a';
-  X.beginPath();
-  X.moveTo(-15, -1);
-  X.lineTo(-25, -11);
-  X.lineTo(-28, -11);
-  X.lineTo(-23, 0);
-  X.fill();
-  X.restore();
+/* an airliner; ax is the axis of the runway it is using, v its livery (6 and up are the big four-engined ones) */
+function jet(a, b, z, ax, sc, v = 0, pitch = 0) {
+  flyCraft('airliner', v, a, b, z, ax ? 0 : 1, ax ? 1 : 0, sc, { pitch });
 }
-function rkt(x, y, fl, sc, n) {
+/* v: 0 a rocket, 1 a starliner, 2 a booster coming home */
+function rkt(x, y, fl, sc, n, v = 0) {
   X.save();
   X.translate(x, y);
   X.scale(sc, sc);
@@ -416,28 +374,20 @@ function rkt(x, y, fl, sc, n) {
     X.lineTo(2, 0);
     X.fill();
   }
-  X.fillStyle = n ? '#b9c0d8' : '#f4f6f5';
-  X.fillRect(-3.5, -36, 7, 36);
-  X.beginPath();
-  X.moveTo(-3.5, -36);
-  X.quadraticCurveTo(0, -50, 3.5, -36);
-  X.fill();
-  X.fillStyle = '#d8483a';
-  X.fillRect(-3.5, -22, 7, 3);
-  X.beginPath();
-  X.moveTo(-3.5, -8);
-  X.lineTo(-8, 1);
-  X.lineTo(-3.5, 0);
-  X.moveTo(3.5, -8);
-  X.lineTo(8, 1);
-  X.lineTo(3.5, 0);
-  X.fill();
+  const q = craft('rocket', v, 0, n);
+  X.drawImage(q.c, q.x, q.y, q.w, q.h);
   X.restore();
 }
 function mover(m, see) {
   const [sx, sy] = scr(m.a, m.b);
+  if (m.vessel) return see(sx, sy, 150) && drawVessel(m.vessel);
   if (!see(sx, sy, 60)) return;
-  if (m.jet) return jet(m.a, m.b, 0, m.ax, 0.75);
+  if (m.jet) {
+    X.globalAlpha = m.f;
+    jet(m.a, m.b, 0, m.ax, m.sc, m.v);
+    X.globalAlpha = 1;
+    return;
+  }
   if (m.ferry) return ferryBoat(m);
   if (m.ship) return ship(m);
   if (m.mg) return mgCar(m);
@@ -484,30 +434,9 @@ function mover(m, see) {
     return;
   }
   if (m.boat) {
-    X.fillStyle = 'rgba(255,255,255,.25)';
-    X.beginPath();
-    X.ellipse(sx, sy + 1, m.big ? 15 : 8, m.big ? 6 : 3, 0, 0, 7);
-    X.fill();
-    if (m.big) {
-      prism(m.a, m.b, 0.42, 0.15, 0, 5, m.c, ax);
-      prism(m.a, m.b, 0.25, 0.11, 5, 8, '#f2f2ec', ax);
-      prism(m.a - DIR[m.d][0] * 0.28, m.b - DIR[m.d][1] * 0.28, 0.07, 0.1, 5, 13, '#ffffff', ax);
-    } else {
-      prism(m.a, m.b, 0.16, 0.07, 0, 3, '#fff', ax);
-      X.fillStyle = night > 0.5 ? '#8c93b5' : '#fff';
-      X.beginPath();
-      X.moveTo(sx, sy - 17);
-      X.lineTo(sx + 7, sy - 4);
-      X.lineTo(sx, sy - 3);
-      X.fill();
-      X.fillStyle = m.c;
-      X.beginPath();
-      X.moveTo(sx - 1, sy - 15);
-      X.lineTo(sx - 6, sy - 4);
-      X.lineTo(sx - 1, sy - 3);
-      X.fill();
-    }
-    return;
+    const [fx, fy] = DIR[m.d];
+    wake(m.a, m.b, fx, fy, m.big ? 0.42 : 0.22, m.big ? 0.14 : 0.07, 0.8);
+    return flyCraft('boat', (CARC.indexOf(m.c) << 1) | (m.big ? 1 : 0), m.a, m.b, 0, fx, fy);
   }
   if (m.bike) {
     if (night > 0.4) {

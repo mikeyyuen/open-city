@@ -3,10 +3,20 @@ function defaults() {
   S.e ??= { m: 3000, ex: 0, im: 0, cap: 1500, f: 1, fi: 0, fu: 1, al: {} };
   S.sv ??= {};
   S.hw ??= [];
+  S.way ??= new Uint8Array(A);
   S.ports ??= [];
   S.airs ??= S.air ? [S.air] : [];
   S.mags ??= [];
   S.pads ??= S.pad != null ? [S.pad] : [];
+  /* airports and spaceports from before there were several generations of them */
+  for (const P of S.airs) {
+    P.g ??= 1;
+    P.w ??= 3;
+    P.t ??= 0;
+    P.gt ??= P.ax ? [P.x + 3, P.y + 5] : [P.x + 5, P.y + 3];
+    P.ln ??= [];
+  }
+  S.space ??= S.lz != null ? [{ x: (S.lz % N) - 1, y: (S.lz / N) | 0, ax: 0, n: 4, w: 2, g: 1, t: 0, gt: [(S.lz % N) - 1, (S.lz / N) | 0], ln: [] }] : [];
   S.wires ??= [];
   S.fill ??= [];
   S.era ??= 1;
@@ -63,6 +73,7 @@ function blank(sd, land, old) {
     land: land || LANDS[(hash(9, 9, 9) * LANDS.length) | 0],
     name: '',
     road: new Uint8Array(A),
+    way: new Uint8Array(A),
     type: new Uint8Array(A),
     lvl: new Uint8Array(A),
     vr: new Uint8Array(A),
