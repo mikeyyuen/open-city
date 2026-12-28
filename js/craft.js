@@ -2,9 +2,9 @@
    plates and boxes. For each heading it is turned, lit and drawn to a canvas of its own, and after that it is only
    copied, so a shaded airliner costs no more per frame than a flat one did. */
 /* Model space: x forward, y to the right, z up, all in tiles. A tile of height is VZ pixels in this projection. */
+let CRAFT_PX = 3;
 const VZ = 29.4,
   TURNS = 32,
-  CRAFT_PX = 3,
   SUN = [-0.35, 0.3, 0.887],
   EYE = [0.612, 0.612, 0.5],
   GLINT = (() => {
@@ -707,6 +707,11 @@ const crafts = new Map(),
   meshes = new Map();
 let craftPx = 0;
 /* the picture of a model at one of the headings, and its shadow on the ground beneath */
+function forgetCraft() {
+  for (const s of crafts.values()) s.c.width = s.sh.width = 0;
+  crafts.clear();
+  craftPx = 0;
+}
 /* The part of one outline on the screen that lies inside another, which has to be convex: its middle, or null. */
 function overlap(P, Q) {
   let turn = 0;

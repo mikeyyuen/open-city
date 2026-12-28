@@ -27,7 +27,7 @@ There is no build step and nothing to install. Open `index.html` in a browser, o
 
 ## Tests
 
-`tests/` looks for visual glitches. It opens the game in a headless browser, grows a handful of cities, and probes each one: ground or water showing through roads, things in the air drawn beyond the edge of the map, ships over land, vehicles inside one another, traffic jams on the wide roads, ships and aircraft drawn inside out, buildings with no picture, names under the controls, and so on. It needs Node and Playwright, which the game itself does not.
+`tests/` looks for visual glitches. It opens the game in a headless browser, grows a handful of cities, and probes each one: ground or water showing through roads, things in the air drawn beyond the edge of the map, ships over land, vehicles inside one another, traffic jams on the wide roads, ships and aircraft drawn inside out, pictures stretched until they blur, buildings with no picture, names under the controls, and so on. It needs Node and Playwright, which the game itself does not.
 
 ```
 npm install

@@ -5,7 +5,7 @@ For whoever picks this up next. Work happens on `next`; `main` is the live site.
 ## Done
 
 - **Files**: the single file is split into `style.css` and ordered scripts in `js/`, formatted with Prettier (`npx prettier --write js style.css index.html`).
-- **Speed**: sprites are cropped to what is painted; buildings fully hidden behind nearer ones are skipped (`drawNear()`); baked layers are drawn without their empty top; land value (`fields()`) uses running sums. Resolution drops by itself on slow devices (`pace()`).
+- **Speed**: sprites are cropped to what is painted; buildings fully hidden behind nearer ones are skipped (`drawNear()`); baked layers are drawn without their empty top; land value (`fields()`) uses running sums. Resolution drops by itself on slow devices (`pace()`), never below the page's own pixels, and goes back up.
 - **Neighbourhood grid** (`cells.js`): people, pollution, crime, service cover and happiness per 8x8 tiles, rebuilt at each census and never saved. The council places schools, hospitals, libraries and police stations where cover is thinnest.
 - **People** (`people.js`): ages, births, deaths, moves, schooling, health, jobs, and a named neighbour when you tap a home.
 - **Research** (`research.js`), **politics** (`politics.js`): 32 discoveries, elections every five years, six parties, 18 laws that change what the city does.
@@ -59,6 +59,7 @@ For whoever picks this up next. Work happens on `next`; `main` is the live site.
 - `wideRoads`: carriageways come in pairs, run opposite ways and lead somewhere; nobody drives the wrong way, and traffic does not lock solid.
 - `hubSites`: airports and spaceports are whole, reached by road, and get no new homes under the noise.
 - `models`: the nearest face of every ship and aircraft is the one that is seen, at a third of the headings.
+- `blur`: nothing is copied to the screen at more than the size it was drawn, on an ordinary screen and a fine one, and slow frames never take the canvas below the page's own pixels for good.
 - `standing`: nothing built in the water, on a hill, on a road or in the mist.
 
 When a probe finds something, check it against a magnified screenshot before believing it. A new probe should be shown to fail first: break the thing it guards (make `aloft()` return 1, say) and see that it notices.
@@ -73,6 +74,7 @@ When a probe finds something, check it against a magnified screenshot before bel
 - A wide road is two tiles across with one one-way carriageway on each, driving on the left. `S.way` holds the headings allowed on a tile as bits, and 0 means a junction box or an end, where any turn goes. Ask `mayGo()` before sending anything from one tile to the next.
 - All the lanes of a wide road end in one ordinary street, so few cars set out towards an end, most drivers at a box take the way out, and `queues` thins the traffic when too much of it stands still. Without all three the ends lock solid.
 - Faces of a model are ordered by `inOrder()`, which compares two faces where they overlap on the screen. Sorting by the distance of a face's middle paints a ship's side over its bridge.
+- Pictures that are drawn once and copied (`SP` for buildings, `VSC` vehicles, `FOLK` people, `CRAFT_PX` ships and aircraft) are drawn at twice the size close up. `sharpen()` switches them all together. Sprites are redrawn in place a few to the frame, and the old one does until then, so read a sprite's own `sp` and not `SP` when cutting one up.
 - Bump the `?v=` number on every script and the stylesheet in `index.html` when publishing, so browsers do not mix old and new files.
 - `R()` is the seeded generator for the simulation. Use `rnd()` for anything that is only visual.
 - `S` is the whole saved city. New fields need a default in `defaults()` in `state.js`, because older saves will not have them.

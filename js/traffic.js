@@ -3,8 +3,8 @@
    small canvas of its own and copied from there, so a street full of traffic costs one drawImage per vehicle.
    One canvas each, rather than one big sheet, because a browser copies a whole canvas again whenever it is
    drawn from after being drawn to. */
-const VSC = 2.5,
-  VW = 24,
+let VSC = 2.5;
+const VW = 24,
   VH = 26,
   VBASE = VH - 8.5,
   TYRE = '#23272b',

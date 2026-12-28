@@ -1,7 +1,7 @@
 /* Ground texture: faint detail laid over the flat colour of a tile. Each kind has a few variants, drawn once as a
    see-through tile and then copied, and a tile always gets the same one. It all stays inside the tile, so it can
    make no seams, and it is left out when the ground is drawn too small for it to show. */
-const TEXPX = 3,
+const TEXPX = 4,
   TEXN = 6;
 let texOn = true;
 const texes = new Map();

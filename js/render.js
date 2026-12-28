@@ -30,13 +30,27 @@ function blit(s, x, y, a) {
 const lerp3 = (a, b, t) => a.map((q, i) => q + (b[i] - q) * t);
 
 /* the scales baked layers are kept at: close enough together that a layer is never drawn much smaller than it was made */
-const LADDER = [0.15, 0.21, 0.3, 0.42, 0.6, 0.85, 1.2, 1.6, 2, 2.6];
+const LADDER = [0.15, 0.21, 0.3, 0.42, 0.6, 0.85, 1.2, 1.6, 2, 2.6, 3.2, 4];
 /* What the camera sees this frame, in world pixels. */
 const view = { L: 0, R: 0, T: 0, B: 0, v0: 1, far: false, mist: '', vis: [], want: 1, t0: 0 };
 const see = (x, y, h) => x > view.L - 40 && x < view.R + 40 && y > view.T - 30 && y - h < view.B;
 const busy = b => performance.now() - view.t0 > b;
 const camera = () => X.setTransform(view.v0, 0, 0, view.v0, cv.width / 2 - cam.x * view.v0, cv.height / 2 - cam.y * view.v0);
 
+/* Everything that is drawn once and then copied comes in two sizes, or it would be stretched, and so blurred, when
+   seen close up. The gap between the two limits stops it changing to and fro at one of them. */
+function sharpen(v0) {
+  const fine = v0 > (SP > 2 ? 1.9 : 2.1) ? 2 : 1;
+  if (SP === 2 * fine) return;
+  SP = 2 * fine;
+  VSC = 2.5 * fine;
+  for (const c of vMap.values()) c.width = 0;
+  vMap.clear();
+  FOLK = 3 * fine;
+  folk = null;
+  CRAFT_PX = fine > 1 ? 5 : 3;
+  forgetCraft();
+}
 function render(ms) {
   const v = view;
   v.v0 = cam.z * dpr;
@@ -48,7 +62,10 @@ function render(ms) {
   v.R = cam.x + W / 2 / cam.z;
   v.T = cam.y - H / 2 / cam.z;
   v.B = cam.y + H / 2 / cam.z;
-  v.want = LADDER.find(q => q >= v.v0 * 0.9) || 2.6;
+  /* Layers are made at least as fine as the screen, so they are never stretched. The finest are large, and only
+     used close up, where few of them are in view. */
+  v.want = Math.min(LADDER.find(q => q >= v.v0 * 0.98) || 4, cam.z < 1.6 ? 2.6 : 4);
+  sharpen(v.v0);
   v.t0 = performance.now();
   spent = 0;
   X.setTransform(1, 0, 0, 1, 0, 0);
@@ -69,7 +86,6 @@ function render(ms) {
   drawAir(ms);
   drawSelection();
   X.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (cam.z < 0.55) skyRing();
   drawSnow(ms);
   drawLabels();
   overlay(ms);
@@ -211,7 +227,7 @@ function collectMovers() {
 /* far zoom: baked object layers, a few refreshed each frame */
 function drawFar(ms, movs) {
   for (const l of movs.values()) for (const m of l) mover(m, see);
-  const q = Math.min(view.want, 1),
+  const q = Math.min(view.want, 1.2),
     need = [],
     old = [];
   for (const c of view.vis)
@@ -414,8 +430,8 @@ function rising(i, sx, sy, p, ms, dark) {
   if (!q) return;
   const z = 1 - (1 - p) ** 2,
     hh = q.c.height,
-    cut = Math.max(0, hh - 30 * SP) * (1 - z);
-  X.drawImage(q.c, 0, cut, q.c.width, hh - cut, sx - q.ox, sy - q.oy + cut / SP, q.w, (hh - cut) / SP);
+    cut = Math.max(0, hh - 30 * q.sp) * (1 - z);
+  X.drawImage(q.c, 0, cut, q.c.width, hh - cut, sx - q.ox, sy - q.oy + cut / q.sp, q.w, (hh - cut) / q.sp);
   if (!(S.lvl[i] > 2 && S.type[i] < 3)) return;
   const top = sy - q.H * 0.95,
     a = Math.sin(ms / 700 + i) * 22;
@@ -627,18 +643,30 @@ function setLight() {
     dusk = Math.max(0, 1 - Math.abs(c - 0.54) / 0.09, 1 - Math.abs(c - 0.96) / 0.05);
   }
 }
-/* On a slow device the canvas drops to a lower resolution, and does not try to go back up. */
+/* On a slow device the canvas drops to a lower resolution, but never below one pixel of it to each of the page's:
+   stretched further than that everything is a blur. When frames have come quickly for a while it goes back up, and
+   each time that proves too much it waits twice as long before trying again. */
 let slow = 0,
-  seenFrames = 0;
+  seenFrames = 0,
+  quick = 0,
+  patience = 15;
 function pace(gap) {
   if (!autoQuality || document.hidden || gap > 0.25 || ++seenFrames < 120) return;
   slow = clamp(slow + (gap > 0.034 ? 1 : -1.5), 0, 150);
-  if (slow >= 150 && quality > 0.6) {
-    quality -= 0.2;
-    slow = seenFrames = 0;
-    size();
-  }
+  quick = gap < 0.022 ? quick + gap : Math.max(0, quick - gap * 4);
+  const low = Math.max(0.6, 1 / screenRatio());
+  let to = quality;
+  if (slow >= 150 && quality > low) {
+    to = Math.max(low, quality - 0.2);
+    if (raised) patience *= 2;
+  } else if (quality < 1 && quick > patience) to = Math.min(1, quality + 0.2);
+  if (to === quality) return;
+  raised = to > quality;
+  quality = to;
+  slow = seenFrames = quick = 0;
+  size();
 }
+let raised = false;
 /* One bad frame must not stop the city: the next frame is asked for first, and a failure is reported, not fatal. */
 let oopsN = 0;
 function frame(ms) {
@@ -653,6 +681,8 @@ function frame2(ms) {
   const gap = (ms - last) / 1000 || 0,
     dt = Math.min(0.05, gap);
   last = now = ms;
+  /* the window may have been moved to another screen, which not every browser reports as a change of size */
+  if (screenRatio() !== ratioFor) size();
   pace(gap);
   if (!document.querySelector('dialog[open]')) {
     acc += dt * speed * 4;
