@@ -19,7 +19,7 @@ function lensFill() {
     p = im.data,
     rgba = [];
   lensInk = [''];
-  if (lens === 'guard') lensInk.push('rgba(46,139,61,.72)', 'rgba(16,92,110,.72)', 'rgba(138,90,43,.72)');
+  if (SORTS[lens]) for (const [c] of SORTS[lens]) lensInk.push(`rgba(${rgb(c)},.72)`);
   else
     for (let k = 1; k <= LSTEPS; k++) {
       const v = k / LSTEPS,
@@ -30,7 +30,7 @@ function lensFill() {
   for (let i = 0; i < A; i++) {
     const built = S.type[i] || S.road[i];
     let k = 0;
-    if (lens === 'guard') k = belt[i] === 1 ? 1 : belt[i] === 2 ? 2 : keepOut(i) ? 3 : 0;
+    if (SORTS[lens]) k = sortOf(lens, i);
     else if (built || !water[i] || lens === 'poll') k = Math.round(layerValue(i, lens) * LSTEPS);
     lensAt[i] = k;
     const c = rgba[k];
@@ -109,7 +109,7 @@ function drawLens(ms) {
 const lensName = k => LAYERS.find(q => q[0] === k)[1];
 /* what the info bar adds about a tile while an overlay is on */
 function lensNote(i) {
-  if (!lens || lens === 'guard') return '';
+  if (!lens || SORTS[lens]) return '';
   const v = layerValue(i, lens),
     [, name, lo, hi] = LAYERS.find(q => q[0] === lens);
   if (!v && !(S.type[i] || S.road[i])) return '';

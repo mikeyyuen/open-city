@@ -12,6 +12,7 @@ A self-running isometric city builder. You don't place anything: the city founds
 - **Has politics**: elections every five years, six parties, and laws that change how the city grows, from a clean air act to a green belt
 - **Gets about**: commuters fill the streets, busy ones are widened, and trams, metro, elevated railways and maglev lines follow. Later come dual carriageways, and motorways with three lanes each way
 - **Flies**: airports are noisy, and clear the homes round them. Bigger ones, planned with their own roads and stations, take the passengers from the old, which close. In the end a starport takes long-range starships
+- **Trades in air rights**: a tall tower has to buy the storeys its low neighbours are not using, so great towers on merged plots rise among old low streets
 - **Plans itself**: industrial estates behind tree belts, nature reserves, a conservation area, listed old works
 - **Shows its age**: nine eras from Settlement to Interstellar, with Victorian, art deco, modernist, high-tech and green buildings from the years they went up in
 - **Builds great works** over many years, from an exhibition palace to a ring around the world
@@ -19,7 +20,7 @@ A self-running isometric city builder. You don't place anything: the city founds
 - Seasons, day and night, ships, trains, aircraft, rockets, and people on the pavements when you look closely
 - Saves to your browser's local storage, so the city is still there when you come back
 
-Tap anything to inspect it; tap a home to hear from someone who lives there. The Overlay button (or the O key) lays land value, happiness, pollution, crime, traffic, public transport or protected land over the city. The City report has maps, charts, accounts, the last election and a timeline. There are no tools for changing the city: watching is the whole game.
+Tap anything to inspect it; tap a home to hear from someone who lives there. The Overlay button (or the O key) lays land value, happiness, pollution, crime, traffic, public transport, air rights or protected land over the city. The City report has maps, charts, accounts, the last election and a timeline. There are no tools for changing the city: watching is the whole game.
 
 ## Running it
 
@@ -27,7 +28,7 @@ There is no build step and nothing to install. Open `index.html` in a browser, o
 
 ## Tests
 
-`tests/` looks for visual glitches. It opens the game in a headless browser, grows a handful of cities, and probes each one: ground or water showing through roads, things in the air drawn beyond the edge of the map, ships over land, vehicles inside one another, traffic jams on the wide roads, ships and aircraft drawn inside out, pictures stretched until they blur, ground painted over planes, overlays colouring the wrong tiles, buildings with no picture, names under the controls, and so on. It needs Node and Playwright, which the game itself does not.
+`tests/` looks for visual glitches. It opens the game in a headless browser, grows a handful of cities, and probes each one: ground or water showing through roads, things in the air drawn beyond the edge of the map, ships over land, vehicles inside one another, traffic jams on the wide roads, ships and aircraft drawn inside out, pictures stretched until they blur, ground painted over planes, overlays colouring the wrong tiles, towers with a piece missing, buildings with no picture, names under the controls, and so on. It needs Node and Playwright, which the game itself does not.
 
 ```
 npm install

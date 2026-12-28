@@ -90,8 +90,9 @@ function build() {
     else if (!t && v > 0.3 && S.vac < S.nr * 0.3 && R() < 0.02 && parks(x, y) < 1) put(i, PARK, 1);
     return;
   }
-  if (t > 3 || year() - S.yr[i] < 2) return;
   const L = S.lvl[i];
+  if (t > 3 || L === LOT || year() - S.yr[i] < 2) return;
+  if (t < 3 && v > 0.7 && R() < 0.012 * S.pace && assemble(i)) return;
   let nb = 0,
     n = 0;
   for (let a = -1; a <= 1; a++)
@@ -99,7 +100,7 @@ function build() {
       if (a || b) {
         const j = id(x + a, y + b);
         if (S.type[j] && S.type[j] < 4) {
-          nb += S.lvl[j];
+          nb += Math.min(5, S.lvl[j]);
           n++;
         }
       }
@@ -115,8 +116,18 @@ function build() {
     gate = [0, 60, 450, 4000, 20000, 100000][L];
   if (L > 2 && keepOut(i)) return;
   /* most buildings are pulled down and replaced in the end; about a third are looked after */
-  if (year() - S.yr[i] > 90 && hash(x, y, 14) > 0.35 && !keepOut(i) && R() < 0.012) return put(i, t === RES && S.plan && nu[i] ? COM : t, L);
-  if (L < 6 && v + R() * 0.12 > need && S.pop > gate && avg >= L - 1.1 && R() < 0.3 * S.gr * S.pace) {
+  if (year() - S.yr[i] > 90 && hash(x, y, 14) > 0.35 && !keepOut(i) && R() < 0.012)
+    /* a tower from before air rights were traded makes way for something lower */
+    return put(i, t === RES && S.plan && nu[i] ? COM : t, L > 3 && S.era > 2 && !boughtBy.has(i) ? (sideStreet(i) ? 3 : 4) : L);
+  if (
+    L < 6 &&
+    !airSold[i] &&
+    v + R() * 0.12 > need &&
+    S.pop > gate &&
+    avg >= L - 1.1 &&
+    R() < 0.3 * S.gr * S.pace &&
+    (L < 3 || S.era < 3 || roomFor(i, L + 1))
+  ) {
     let k = t;
     const w = choose(i);
     if (w && w !== IND && R() < 0.5) k = w;
@@ -238,6 +249,8 @@ function tick() {
     research();
     politics();
     council();
+    airYear();
+    lotsBuild();
     remember();
   }
 }

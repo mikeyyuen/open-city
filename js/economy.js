@@ -69,7 +69,15 @@ function fields(y0 = 0, y1 = N) {
 const PEOPLE = [0, 5, 16, 70, 190, 430, 900],
   JOBS = [0, 3, 8, 30, 90, 220, 500],
   IJ = [0, 6, 16, 40];
-const ppl = i => (S.type[i] === RES ? Math.round(PEOPLE[S.lvl[i]] * (0.8 + (S.vr[i] % 7) / 15)) : 0);
+const lvlOf = i => Math.min(6, S.lvl[i]),
+  ppl = i => {
+    const l = lotAt(i);
+    return S.type[i] !== RES ? 0 : l ? lotShare(l) : Math.round(PEOPLE[lvlOf(i)] * (0.8 + (S.vr[i] % 7) / 15));
+  },
+  jobsIn = i => {
+    const l = lotAt(i);
+    return l ? lotShare(l) : JOBS[lvlOf(i)];
+  };
 function census() {
   let p = 0,
     j = 0,
@@ -78,6 +86,7 @@ function census() {
     cj = 0,
     fm = 0,
     ur = 0;
+  lotsBuild();
   const c = [0, 0, 0, 0],
     n = new Array(100).fill(0);
   S.nr = roads.length;
@@ -94,13 +103,13 @@ function census() {
       const h = ppl(i);
       p += h;
       cell.pop[q8] += h;
-      c[1] += S.lvl[i];
+      c[1] += lvlOf(i);
     } else if (t === COM) {
-      const q = JOBS[S.lvl[i]];
+      const q = jobsIn(i);
       j += q;
       cj += q;
       cell.jobs[q8] += q;
-      c[2] += S.lvl[i];
+      c[2] += lvlOf(i);
     } else if (t === IND) {
       const q = IJ[S.lvl[i]];
       j += q;
@@ -247,6 +256,7 @@ function econ() {
     ['Upkeep of streets and works', -p * 0.03 - S.nr * 0.15],
     ['Buses, trams and trains', -(S.fleet || 0) * 0.6]
   ].map(([k, v]) => [k, Math.round(v)]);
+  if (S.duty) E.bud.push(['Stamp duty on air rights', S.duty]);
   if (law('income')) E.bud.push(['Citizens’ income', -Math.round(p * 0.02)]);
   E.net = E.bud.reduce((t, l) => t + l[1], 0);
   E.m = Math.min(150000 + p * 3, E.m + E.net);

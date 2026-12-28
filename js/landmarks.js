@@ -1122,6 +1122,10 @@ function bspr(i, n, f) {
     l = S.lvl[i],
     v = t === MARK ? S.vr[i] : S.vr[i] % (t === PARK ? 12 : t === FARM ? 40 : 18);
   if (t === MARK && v > 99) return null;
+  if (l === LOT) {
+    const q = lotAt(i);
+    return q ? lotSprite(q, n, f) : null;
+  }
   const part = t === MARK && wip.size && wip.get(i);
   if (part !== undefined && part !== false && part !== 0) {
     const p = ((part * 8) | 0) / 8;

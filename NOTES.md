@@ -25,15 +25,17 @@ For whoever picks this up next. Work happens on `next`; `main` is the live site.
 - **Airports and spaceports** (`hubs.js`): layouts in `HUB`, noise in `hubNoise()` and `hush()`, passengers shared out by `market()`, closures by `closures()`, roads and lines by `linkUp()`. The starport and its starship live here too.
 - **Craft** (`craft.js`): ships, aircraft and spacecraft are small solid models, turned, lit and drawn once per heading. `texture.js` draws the faint grain on grass, sand, paving, tarmac and shallow water.
 
+- **Air rights and big towers** (`towers.js`, drawn by `highrise.js`): towers on 2x2 to 4x4 plots in twelve shapes (`FORMS`), some over a closed side street. `byRight()` is what a plot may build unasked; anything taller buys spare storeys from low neighbours (`trade()`), who then stay low for good. Plots on side streets (`sideStreet()`) stay low anyway. Price, deals and tallest towers are on the Planning tab, and there is an Air rights overlay.
+
 ## In progress
 
 - Nothing half-finished.
 
 ## Known limits
 
-- After year 400 or so the map is full and the population levels off at roughly 700,000. Mayors, booms, renewal and starships carry on, but little new is built.
+- After year 400 or so the map is full and the population levels off, at somewhere between 450,000 and 900,000 depending on the map. Mayors, booms, renewal and starships carry on, but little new is built.
 - Traffic and commuting are worked out per district in turn, so the figures lag a few years behind, and the car share in the report is an estimate from how many people live near a stop.
-- A 2x2 building draws at the depth of its front tile, so a tall neighbour to its side can very occasionally be painted over.
+- A 2x2 landmark draws at the depth of its front tile, so a tall neighbour to its side can very occasionally be painted over.
 - Speed has only been measured with software rendering on a desktop machine, never on a real phone. There, the script time per frame is about half what it was, but close up the frame rate is unchanged, because software drawing of a thousand small pictures costs as much as the polygons did. A graphics card should show the gain; nobody has measured it.
 - Bridges laid by `route()` (lanes to villages, ports, new towns) have no limit on their length, unlike the ones streets grow by themselves.
 
@@ -63,6 +65,7 @@ For whoever picks this up next. Work happens on `next`; `main` is the live site.
 - `overlays`: every overlay colours the right tiles at every zoom, stays on the map, and its strip is clear of the other controls.
 - `blur`: nothing is copied to the screen at more than the size it was drawn, on an ordinary screen and a fine one, and slow frames never take the canvas below the page's own pixels for good.
 - `standing`: nothing built in the water, on a hill, on a road or in the mist.
+- `towers`: big towers are whole and stand by a street, nobody sells their air twice or builds high after selling it, and the slices a tower is drawn in add up to its picture.
 
 When a probe finds something, check it against a magnified screenshot before believing it. A new probe should be shown to fail first: break the thing it guards (make `aloft()` return 1, say) and see that it notices.
 
@@ -84,7 +87,11 @@ When a probe finds something, check it against a magnified screenshot before bel
 - Saves use the key `growing-city-5`. Older keys are read and left alone, so going back to the old build still works. A save that cannot be read is kept under `growing-city-unreadable`.
 - Landmark kinds 68 and 69 are retired. `tidyOld()` in `save.js` clears them from older saves, so do not reuse the numbers. Kind 29 (fire station) is no longer built but still stands in older cities.
 - `S.vr` packs a lot: for homes and shops it is look (0-17) + 18 x style; for industry 126 and up means listed; for landmarks it is the kind, or kind + 100 on the other tiles of a large plot.
-- A 3x3 building keeps its kind on its middle tile, a 2x2 one on its front tile.
+- A 3x3 landmark keeps its kind on its middle tile, a 2x2 one on its front tile.
+- `S.lvl` is 1-6 for a building on one plot and `LOT` (7) on every tile of a big tower; what stands there is in `S.lots` (`lotAt(i)`). Do not use a level as an index without allowing for 7: `lvlOf()`, `ppl()` and `jobsIn()` do.
+- `S.lots` and `S.deals` are saved. `lotOf`, `airSold`, `boughtBy` and `soldBy` are worked out from them by `lotsBuild()`, at each census and each year. A tower that loses a plot comes down to ordinary buildings there.
+- A big tower is drawn in upright slices, one with each tile along its front edges (`lotSlice()`, `blitSlice()`), because no single place in the drawing order is right for something several tiles deep.
+- How crowded the skyline is depends mostly on `sideStreet()`, the spacing rules in `assemble()` and the shares in `SITES`; how many people fit, on `lotRoom()`. Compare populations over 400 years on a few seeds after changing any of them.
 - Vehicle pictures each have a small canvas of their own (`vMap`). Do not pack them into one big sheet: drawing from a canvas just after drawing to it makes the browser copy the whole canvas, which was three times slower.
 - A sprite's drawing must take the season from `g.s` and snow from `g.w`, never from the globals, or it will be shared between seasons wrongly.
 - `landAt()` is false inside a nature reserve, and `route()` will not cross one. `route()` takes a set of tiles to keep off, for works whose plot is not on the map yet (the port).

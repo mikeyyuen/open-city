@@ -59,15 +59,24 @@ function inspect(i) {
     const w = S.won.find(q => q.i === i || (KIND[k] && KIND[k].size > 1 && q.k === k && wip.has(q.i)));
     if (w && wip.has(w.i)) return tell(LM[k], `${where}, ${pct(wip.get(w.i))} built.`);
     const name = water[i] && k === 8 ? 'Offshore wind turbine' : LMN(k, h) || LM[k];
-    return tell(name, `${where}, built in year ${S.yr[i]}.${NOTE[k] ? ' ' + NOTE[k] : ''}`);
+    return tell(name, `${where}, built in year ${S.yr[i]}.${NOTE[k] ? ' ' + NOTE[k] : ''}`, airNote(i));
   }
-  const name = t < 4 ? NAMES[t][S.lvl[i]][S.vr[i] % 3] : t === PARK ? PK[S.vr[i] % 12] : FM[(S.vr[i] % 40) % 10];
-  const size = t === RES ? `, home to ${ppl(i)}` : t === COM ? `, ${JOBS[S.lvl[i]]} jobs` : t === IND ? `, ${IJ[S.lvl[i]]} jobs` : '';
+  const big = lotAt(i);
+  if (big) {
+    const n = fmt(lotRoom(big));
+    return tell(
+      lotName(big),
+      `${where}, ${big.f} storeys on ${big.w * big.h} plots, built in year ${big.yr}, ${t === RES ? 'home to ' + n : n + ' jobs'}.`,
+      [airNote(i), t === RES ? household(i) : ''].filter(Boolean).join(' ')
+    );
+  }
+  const name = t < 4 ? NAMES[t][lvlOf(i)][S.vr[i] % 3] : t === PARK ? PK[S.vr[i] % 12] : FM[(S.vr[i] % 40) % 10];
+  const size = t === RES ? `, home to ${ppl(i)}` : t === COM ? `, ${jobsIn(i)} jobs` : t === IND ? `, ${IJ[S.lvl[i]]} jobs` : '';
   const own = t === COM && S.lvl[i] < 3 ? `The ${N1[h]} ${N2[(hash(x, y, 78) * 16) | 0]}` : '';
   tell(
     listed ? 'Listed ' + name.toLowerCase() : own || name,
     `${own ? name.toLowerCase() + ' ' : ''}${where}, built in year ${S.yr[i]}${size}.${listed ? ' Kept as a historic exception.' : ''}`,
-    t === RES ? household(i) : ''
+    [airNote(i), t === RES ? household(i) : ''].filter(Boolean).join(' ')
   );
 }
 $('speeds').innerHTML = [

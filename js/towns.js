@@ -281,6 +281,8 @@ TABS_LATER.Planning = () =>
         ['Conservation area', S.keep ? esc(S.keep.n) : 'None']
       ]) + para('Dirty industry must sit on estates behind tree belts, away from homes. A few old works are listed and stay where they are.')
     : para('No planning rules yet: homes, workshops and factories grow side by side.')) +
+  h3('Air rights and tall towers') +
+  towersTab() +
   h3('New towns') +
   (S.cen.some(c => c.plan)
     ? S.cen

@@ -155,7 +155,11 @@ function hush() {
   S.under = l.length;
   for (let k = 0; k < 14 && l.length; k++) {
     const i = l.splice((R() * l.length) | 0, 1)[0];
-    if (S.lvl[i] > 2) put(i, COM, S.lvl[i]);
+    const q = lotAt(i);
+    if (q) {
+      q.t = COM;
+      for (const j of lotTiles(q)) S.type[j] = COM;
+    } else if (S.lvl[i] > 2) put(i, COM, S.lvl[i]);
     else {
       put(i, PARK, 1);
       S.vr[i] = 7;

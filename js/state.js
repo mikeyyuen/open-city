@@ -58,6 +58,11 @@ function defaults() {
     inn: 0
   };
   S.jobless ??= 0.05;
+  /* big towers and air rights */
+  S.lots ??= [];
+  S.deals ??= [];
+  S.airp ??= 1;
+  S.airNow ??= { f: 0, m: 0 };
   S.boom ??= 1;
   S.tech ??= TECH.filter(t => t[1] < S.era).map(t => t[0]);
   S.rp ??= 0;
@@ -103,6 +108,8 @@ function blank(sd, land, old) {
   roads = [];
   stops = [];
   wip.clear();
+  lotOf.fill(0);
+  airSold.fill(0);
   traffic.fill(0);
   flow.fill(0);
   flowAt = 0;

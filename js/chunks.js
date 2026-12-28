@@ -4,7 +4,9 @@ const CS = 16,
   NC = N / CS,
   SEA = '#14647a',
   GRASS = ['#8cc45e', '#74b04e', '#b3a24e', '#edf4f4'],
-  TOP = 372;
+  TOP = 500,
+  /* and how much of that a layer needs that has none of the big towers in it */
+  TOP1 = 372;
 let chunks = [];
 function newChunks() {
   for (const k of chunks) drop(k);
@@ -60,13 +62,17 @@ function stale() {
 }
 /* layer 0 ground, 1 objects by day, 2 objects by night */
 function bake(c, j, q) {
-  const pad = j ? TOP : 8,
-    w = ((CS * 48 + 96) * q) | 0,
+  let pad = 8;
+  if (j) {
+    pad = TOP1;
+    for (let k = 0; k < CS * CS && pad < TOP; k++) if (S.lvl[id(c.cx * CS + (k % CS), c.cy * CS + ((k / CS) | 0))] === LOT) pad = TOP;
+  }
+  const w = ((CS * 48 + 96) * q) | 0,
     h = ((CS * 24 + pad + 24) * q) | 0;
   let l = c.lay[j];
-  if (!l || l.q !== q) {
+  if (!l || l.q !== q || l.pad !== pad) {
     if (l) l.c.width = 0;
-    l = c.lay[j] = { c: document.createElement('canvas'), q };
+    l = c.lay[j] = { c: document.createElement('canvas'), q, pad };
     l.c.width = w;
     l.c.height = h;
     l.g = l.c.getContext('2d');
@@ -114,8 +120,19 @@ function bake(c, j, q) {
         l.flat.push(i);
         if (S.vr[i] !== 23) continue;
       }
+      const big = lotAt(i),
+        sl = big && lotSlice(big, i);
+      if (big && !sl) continue;
       const p = thing(i, n, 1);
       if (!p) continue;
+      if (big) {
+        const [u, v] = scr(big.x, big.y);
+        blitSlice(g, p, sl, u, v);
+        /* these pictures are large and rarely shared; now it is on the layer, this one may be the first to go */
+        p.seen = Math.min(p.seen, frameN - 90);
+        if (v - p.oy < top) top = v - p.oy;
+        continue;
+      }
       g.drawImage(p.c, a - p.ox, b - p.oy, p.w, p.h);
       if (b - p.oy < top) top = b - p.oy;
       if (S.type[i] === MARK) {
@@ -123,7 +140,7 @@ function bake(c, j, q) {
         top = Math.min(top, b - 90);
       }
     }
-  l.top = Math.max(c.Y - TOP, top - 2);
+  l.top = Math.max(c.Y - pad, top - 2);
 }
 /* The ground of a chunk, or of the tiles of it that are wanted. All the ground goes down first and then everything
    that lies on it, so that no tile's ground covers the end of its neighbour's road. The tiles along the far edges
@@ -176,7 +193,7 @@ function thing(i, n, f) {
 function put2(c, j) {
   const l = c.lay[j],
     q = l.q,
-    y0 = c.Y - (j ? TOP : 8),
+    y0 = c.Y - l.pad,
     skip = j ? Math.max(0, Math.floor((l.top - y0) * q)) : 0,
     h = l.c.height - skip;
   if (h > 0) X.drawImage(l.c, 0, skip, l.c.width, h, c.X - CS * HW - 48, y0 + skip / q, l.c.width / q, h / q);

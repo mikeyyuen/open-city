@@ -980,10 +980,21 @@ window.Probe = (() => {
     return out.list();
   }
 
+  /* the page's own tidying does not run while a probe draws every picture there is, so let them go now and
+     then. The browser only really lets go of them between frames, so wait for one. */
+  async function letGo() {
+    for (const q of sprites.values()) {
+      q.c.width = 0;
+      q.dead = 1;
+    }
+    forgetSprites();
+    await new Promise(done => requestAnimationFrame(() => setTimeout(done)));
+  }
+
   /* ---------- 6. buildings: missing or cut off ---------- */
   /* Every kind of thing standing in this city gets its picture drawn, by day and by night. A picture that
      reaches the top of the box it is drawn in has probably been cut off there. */
-  function pictures() {
+  async function pictures() {
     const out = gather('pictures'),
       seen = new Set();
     for (const n of [0, 1])
@@ -991,11 +1002,18 @@ window.Probe = (() => {
         const t = S.type[i];
         if ((!t && !(forest[i] && !S.cut[i])) || hill[i]) continue;
         if (t === MARK && S.vr[i] > 99) continue; /* the other tiles of a large plot carry no picture */
-        const k = t + '_' + S.lvl[i] + '_' + (t ? S.vr[i] : forestK(i)) + '_' + n + (wip.has(i) ? 'w' : '');
+        const k = t + '_' + S.lvl[i] + '_' + (lotAt(i) ? lotKey(lotAt(i)) : t ? S.vr[i] : forestK(i)) + '_' + n + (wip.has(i) ? 'w' : '');
         if (seen.has(k)) continue;
         seen.add(k);
+        if (spritePx > 25e6) await letGo();
         const at = [i % N, (i / N) | 0],
-          what = t === MARK ? 'landmark ' + S.vr[i] : t ? ['', 'home', 'shop', 'works', 'park', 'farm'][t] + ' level ' + S.lvl[i] + ' look ' + S.vr[i] : 'tree';
+          what = lotAt(i)
+            ? FORMS[lotAt(i).m][0].toLowerCase() + ' on ' + lotAt(i).w + 'x' + lotAt(i).h + ' plots'
+            : t === MARK
+              ? 'landmark ' + S.vr[i]
+              : t
+                ? ['', 'home', 'shop', 'works', 'park', 'farm'][t] + ' level ' + S.lvl[i] + ' look ' + S.vr[i]
+                : 'tree';
         let q;
         try {
           q = thing(i, n, 1);
@@ -1019,7 +1037,7 @@ window.Probe = (() => {
             top < 0.4 && 'top',
             left < 0.4 && 'left side',
             left + q.w > 2 * q.half - 0.4 && 'right side',
-            top + q.h > q.H + (q.half > 125 ? 90 : q.half > 75 ? 60 : 42) - 0.4 && 'bottom'
+            top + q.h > q.H + 10 + q.foot - 0.4 && 'bottom'
           ].filter(Boolean);
         if (sides.length)
           out.add('the ' + sides.join(' and ') + ' of a ' + what.replace(/ level.*/, '') + ' is cut off by the box it is drawn in', at, { eg: what });
@@ -1030,18 +1048,30 @@ window.Probe = (() => {
   /* ---------- 6b. buildings cut off when zoomed out ---------- */
   /* Seen from far off, each chunk of the map has its buildings drawn once onto a layer, and the layer is only so
      big. A tower too tall for it, or a wide landmark at the corner of a chunk, would lose a piece. */
-  function farLayers() {
+  async function farLayers() {
     const out = gather('farLayers');
     for (const n of [0, 1])
       for (let i = 0; i < A; i++) {
         if (!S.type[i] || hill[i] || (S.type[i] === MARK && S.vr[i] > 99)) continue;
+        if (spritePx > 25e6) await letGo();
         const q = thing(i, n, 1);
         if (!q) continue;
+        /* a tower on several plots is drawn a slice at a time, each by the tile in front of it */
         const x = i % N,
           y = (i / N) | 0,
-          c = chunks.at_[((y / CS) | 0) * NC + ((x / CS) | 0)],
-          [a, b] = scr(x, y),
-          over = [c.Y - TOP - (b - q.oy), b - q.oy + q.h - (c.Y + CS * 24 + 24), c.X - CS * HW - 48 - (a - q.ox), a - q.ox + q.w - (c.X + CS * HW + 48)],
+          big = lotAt(i),
+          sl = big && lotSlice(big, i);
+        if (big && !sl) continue;
+        const c = chunks.at_[((y / CS) | 0) * NC + ((x / CS) | 0)],
+          [a, b] = big ? scr(big.x, big.y) : scr(x, y),
+          west = Math.max(-q.ox, sl ? sl[0] * HW : -1e9),
+          east = Math.min(q.w - q.ox, sl ? sl[1] * HW : 1e9),
+          over = [
+            c.Y - (big ? TOP : TOP1) - (b - q.oy),
+            b - q.oy + q.h - (c.Y + CS * 24 + 24),
+            c.X - CS * HW - 48 - (a + west),
+            a + east - (c.X + CS * HW + 48)
+          ],
           worst = Math.max(...over);
         if (worst > 1) {
           const what = S.type[i] === MARK ? 'landmark ' + S.vr[i] : ['', 'home', 'shop', 'works', 'park', 'farm'][S.type[i]];
@@ -1172,6 +1202,76 @@ window.Probe = (() => {
     return out.list();
   }
 
+  /* ---------- 9b. towers on several plots, and the air rights behind them ---------- */
+  /* Every big tower must stand whole on its own plots, by a street; whoever sold air must have stayed low, and sold it
+     only once; and the slices a tower is drawn in must add up to its picture, with no gaps and no visible joins. */
+  function towers() {
+    const out = gather('towers'),
+      taken = new Map(),
+      at = i => [i % N, (i / N) | 0];
+    S.lots.forEach((l, k) => {
+      const all = lotTiles(l);
+      for (const i of all) {
+        if (taken.has(i)) out.add('two big towers on one plot', at(i));
+        taken.set(i, k);
+        if (S.lvl[i] !== LOT || S.type[i] !== l.t) out.add('a big tower has lost a plot', at(i));
+        if (S.road[i] || water[i] || hill[i] || rail[i]) out.add('a big tower on a road, a railway, water or a hill', at(i));
+        if (lotAt(i) !== l) out.add('a plot belongs to the wrong tower', at(i));
+      }
+      if (!all.some(i => DIR.some(([a, b]) => roadAt((i % N) + a, ((i / N) | 0) + b)))) out.add('a big tower with no street beside it', [l.x, l.y]);
+    });
+    for (let i = 0; i < A; i++) if (S.lvl[i] === LOT && S.type[i] && !taken.has(i)) out.add('part of a big tower with no tower to it', at(i));
+    const sold = new Set();
+    for (const d of S.deals) {
+      if (!(S.lvl[d.to] > 4)) out.add('air rights bought for a building that is not tall', at(d.to));
+      for (const i of d.from) {
+        if (sold.has(i)) out.add('a plot has sold its air twice', at(i));
+        sold.add(i);
+        if (S.type[i] && S.type[i] < 3 && S.lvl[i] > 4) out.add('a plot that has sold its air is built high', at(i));
+      }
+    }
+    const seen = new Set(),
+      draw = (z, w, h, f) => {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.setTransform(z, 0, 0, z, 0, 0);
+        f(g);
+        return g.getImageData(0, 0, w, h).data;
+      };
+    for (const l of S.lots) {
+      const key = l.w + '_' + l.h + '_' + l.m;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const q = lotSprite(l, 0, 1);
+      for (const z of [0.83, 1.37]) {
+        const w = Math.ceil(q.w * z) + 4,
+          h = Math.ceil(q.h * z) + 4,
+          a = draw(z, w, h, g => g.drawImage(q.c, 0, 0, q.w, q.h)),
+          b = draw(z, w, h, g => {
+            for (const i of lotTiles(l)) {
+              const sl = lotSlice(l, i);
+              if (sl) blitSlice(g, q, sl, q.ox, q.oy);
+            }
+          });
+        /* a join shows as a column in which many pixels differ */
+        for (let x = 0; x < w; x++) {
+          let n = 0;
+          for (let y = 0; y < h; y++) {
+            const o = (y * w + x) * 4;
+            if (Math.abs(a[o + 3] - b[o + 3]) > 60 || Math.abs(a[o] - b[o]) + Math.abs(a[o + 1] - b[o + 1]) + Math.abs(a[o + 2] - b[o + 2]) > 200) n++;
+          }
+          if (n > h * 0.2) {
+            out.add('the slices of a ' + FORMS[l.m][0].toLowerCase() + ' do not add up to its picture', [l.x, l.y], { zoom: z, size: l.w + 'x' + l.h });
+            break;
+          }
+        }
+      }
+    }
+    return out.list();
+  }
+
   /* ---------- 10. the ground after it has been patched ---------- */
   /* While the city grows, the ground is repainted a tile at a time. However it got there, it must end up looking
      as it would if it were drawn from nothing. First every tile in view is repainted with nothing changed; then
@@ -1197,8 +1297,10 @@ window.Probe = (() => {
         for (const [k, n] of bad) {
           if (n < 5 * z * z) continue;
           const x = k % N,
-            y = (k / N) | 0,
-            i = id(clamp(x, 0, N - 1), clamp(y, 0, N - 1)),
+            y = (k / N) | 0;
+          /* the outermost row lies wholly under the mist, which is left out here */
+          if (Math.min(x, y, N - 1 - x, N - 1 - y) < 1) continue;
+          const i = id(clamp(x, 0, N - 1), clamp(y, 0, N - 1)),
             on = S.road[i] ? 'a road' : water[i] ? 'water' : rail[i] ? 'the railway' : S.type[i] ? 'a built plot' : 'open ground',
             edge = x % CS === 0 || y % CS === 0 || x % CS === CS - 1 || y % CS === CS - 1;
           out.add('the ground on ' + on + ' looks different ' + how + ' than freshly drawn' + (edge ? ' (at the edge of a ground chunk)' : ''), [x, y], {
@@ -1275,6 +1377,7 @@ window.Probe = (() => {
     missingInFrame,
     frames,
     standing,
+    towers,
     repaints
   };
   return { grow, look, aim, show, all, run: (name, opt) => all[name](opt) };

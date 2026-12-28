@@ -369,7 +369,7 @@ function outline(q, W2, oy) {
 /* Builds on demand; when a frame has spent its budget, last season's sprite (or nothing) stands in.
    Most pictures only change when it snows, so a picture is filed under the season only if drawing it asked
    which season it was (g.s); the rest are shared by spring, summer and autumn and are not drawn again. */
-function sprite(key, H, n, draw, force, W2 = 72) {
+function sprite(key, H, n, draw, force, W2 = 72, foot = W2 > 250 ? 80 : W2 > 150 ? 50 : 32) {
   const k = key + (n ? 'n' : 'd'),
     wh = snowy(),
     any = k + (wh ? 'w' : 'a'),
@@ -382,7 +382,7 @@ function sprite(key, H, n, draw, force, W2 = 72) {
   if (!old && !force && spent > 7) return sprites.get(k + ((season + 3) % 4)) || sprites.get(k + (wh ? 'a' : 'w')) || null;
   const t0 = performance.now(),
     oy = H + 10,
-    H2 = H + (W2 > 250 ? 90 : W2 > 150 ? 60 : 42);
+    H2 = oy + foot;
   if (scratch.width < W2 * SP) scratch.width = W2 * SP;
   if (scratch.height < H2 * SP) scratch.height = H2 * SP;
   scx.setTransform(1, 0, 0, 1, 0, 0);
@@ -432,6 +432,7 @@ function sprite(key, H, n, draw, force, W2 = 72) {
     w: b.w / SP,
     h: b.h / SP,
     half: W2 / 2,
+    foot,
     ext: b.ext,
     occ: b.occ,
     sp: SP,
