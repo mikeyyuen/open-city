@@ -29,7 +29,6 @@ window.Probe = (() => {
     drawEdge: nothing,
     drawAir: nothing,
     drawSelection: nothing,
-    skyRing: nothing,
     drawSnow: nothing,
     drawLabels: nothing,
     overlay: nothing,
@@ -395,7 +394,7 @@ window.Probe = (() => {
       return name;
     };
     const tile = ([hx, hy]) => toWorld(hx / dpr, hy / dpr).map(Math.round);
-    const glass = { skyRing: nothing, drawSnow: nothing, drawLabels: nothing, overlay: nothing, tidy: nothing, drawSelection: nothing };
+    const glass = { drawSnow: nothing, drawLabels: nothing, overlay: nothing, tidy: nothing, drawSelection: nothing };
     stub(glass);
     try {
       S.el = null;
@@ -572,6 +571,10 @@ window.Probe = (() => {
       quality = was[4];
       autoQuality = was[5];
       size();
+      /* back to pictures of the ordinary size, or the probes after this one draw everything large */
+      for (const s of sprites.values()) s.c.width = 0;
+      forgetSprites();
+      sharpen(1);
       stale();
     }
     return out.list();

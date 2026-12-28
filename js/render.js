@@ -86,7 +86,6 @@ function render(ms) {
   drawAir(ms);
   drawSelection();
   X.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (cam.z < 0.55) skyRing();
   drawSnow(ms);
   drawLabels();
   overlay(ms);

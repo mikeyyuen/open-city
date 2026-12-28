@@ -444,6 +444,7 @@ function sprite(key, H, n, draw, force, W2 = 72) {
   if (old) {
     /* changed in place, so that whoever is holding it this frame has the new one too */
     spritePx -= old.c.width * old.c.height;
+    old.c.width = 0;
     return Object.assign(old, s);
   }
   sprites.set(seasonal ? k + season : any, s);

@@ -22,7 +22,7 @@ const WON = [
   [93, 7, 265000, 200000, 5, 0, 'a meeting place for every city on the map', 'The Assembly of Cities holds its first session.'],
   [92, 7, 310000, 260000, 6, 0, 'a sealed copy of the garden planned for Mars', 'The Mars Garden is sealed, green and breathing by itself.'],
   [89, 8, 400000, 420000, 6, 0, 'a dish to catch sunlight beamed from orbit', 'The Star Beam comes on. Night shifts will never be the same.'],
-  [91, 8, 470000, 700000, 10, 0, 'the anchor of a ring around the world', 'The Orbital Ring is joined. There is a new line across the sky.'],
+  [91, 8, 470000, 700000, 10, 0, 'the anchor of a ring around the world', 'The Orbital Ring is joined. The far side of the world is a lift ride away.'],
   [90, 9, 720000, 900000, 10, 0, 'a yard to build ships for other stars', 'The Starship Yard lays its first keel.']
 ];
 const HOUSE = { 87: 20000 };
@@ -703,30 +703,6 @@ kind(93, {
     for (let k = 0; k < 6; k++) flag(g, -0.1 + k * 0.17, 0.82, 0, 18, ['#e0483a', '#2f5fa8', '#ffd21f', '#3f9a78', '#ffffff', '#8a5cc2'][k]);
   }
 });
-/* the ring itself: a thin bright arc over everything, once it is joined */
-function skyRing() {
-  if (!sites[91] || !sites[91].length) return;
-  const g = X.createLinearGradient(0, 0, W, 0),
-    a = night > 0.5 ? 0.85 : 0.5;
-  g.addColorStop(0, 'rgba(255,255,255,0)');
-  g.addColorStop(0.3, `rgba(255,255,255,${a})`);
-  g.addColorStop(0.7, `rgba(200,240,255,${a})`);
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  X.strokeStyle = g;
-  X.lineWidth = 2.4;
-  X.beginPath();
-  X.ellipse(W * 0.5, H * 0.62, W * 0.95, H * 0.34, -0.12, Math.PI * 1.02, Math.PI * 1.98);
-  X.stroke();
-  if (night > 0.3) {
-    X.fillStyle = '#fff';
-    for (let k = 0; k < 14; k++) {
-      const q = Math.PI * (1.1 + ((k / 14 + now / 90000) % 1) * 0.8),
-        u = Math.cos(q) * W * 0.95,
-        v = Math.sin(q) * H * 0.34;
-      X.fillRect(W * 0.5 + u * 0.993 + v * 0.12, H * 0.62 + v * 0.993 - u * 0.12, 2, 2);
-    }
-  }
-}
 TABS_LATER.Works = () => {
   const O = S.off,
     going = S.won.filter(w => wip.has(w.i)),
